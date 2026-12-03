@@ -96,6 +96,27 @@ class Page:
             await asyncio.sleep(0.3)
         return False
 
+    async def drawn(self, el_id: str) -> dict:
+        """What the SCREEN shows in the element: a screenshot of its box, read back pixel by pixel in
+        the page. A drawn QR has dark and light pixels, each 20-80 % of the box. A DOM child or a
+        data attribute only says the code ran, not that anything was painted."""
+        box = await self.js(f"(() => {{ const e = document.getElementById('{el_id}'); e.scrollIntoView(); "
+                            "const r = e.getBoundingClientRect(); "
+                            "return {x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height}; })()")
+        if not box or box["width"] < 50 or box["height"] < 50:
+            return {"box": box}
+        shot = await self.send("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True,
+                                                        "clip": {**box, "scale": 1}})
+        counts = await self.js(
+            "new Promise(ok => { const i = new Image(); i.onload = () => { "
+            "const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; "
+            "const g = c.getContext('2d'); g.drawImage(i, 0, 0); "
+            "const d = g.getImageData(0, 0, c.width, c.height).data; let dark = 0, light = 0; "
+            "for (let k = 0; k < d.length; k += 4) { const v = (d[k] + d[k + 1] + d[k + 2]) / 3; "
+            "if (v < 64) dark++; else if (v > 192) light++; } ok({dark, light, total: d.length / 4}); }; "
+            f"i.onerror = () => ok({{error: 'png'}}); i.src = 'data:image/png;base64,{shot.get('data', '')}'; }})")
+        return {"box": box, **(counts or {})}
+
     async def goto(self, url: str) -> None:
         await self.send("Page.navigate", {"url": url})
         await self.until("document.readyState === 'complete'")
@@ -149,6 +170,7 @@ async def check(port: int, user: str, password: str) -> dict:
             "return {shown: e.offsetParent !== null, children: e.children.length, "
             "payload: e.getAttribute('data-payload')}; })()")
         out["https_sentence_after_typing"] = await page.js(visible("a0pocket-https"))
+        out["qr_drawn"] = await page.drawn("a0pocket-qr")
         out["page_errors"] = list(page.errors)
         await page.js("setTimeout(() => { throw new Error('a0pocket planted probe'); }, 0); true")
         await asyncio.sleep(0.5)
@@ -159,6 +181,8 @@ async def check(port: int, user: str, password: str) -> dict:
 
 async def main(user: str, password: str) -> None:
     chrome = sorted(glob.glob("/a0/tmp/playwright/chromium-*/chrome-linux64/chrome"))
+    if not chrome and shutil.which("chromium"):    # Agent Zero v3: Debian's chromium (door_gate installs it)
+        chrome = [shutil.which("chromium")]
     if not chrome:
         print(json.dumps({"error": "no Chrome found in the container"}))
         return
@@ -175,7 +199,9 @@ async def main(user: str, password: str) -> None:
             except OSError:
                 time.sleep(0.5)
         forward(FORWARD_PORT, 80)
-        results = {"other_port": await check(FORWARD_PORT, user, password),
+        version = subprocess.run([chrome[-1], "--version"], capture_output=True, text=True, timeout=30)
+        results = {"browser": f"{chrome[-1]}: {version.stdout.strip()[:80]}",
+                   "other_port": await check(FORWARD_PORT, user, password),
                    "default_port": await check(80, user, password)}
         print(json.dumps(results))
     finally:

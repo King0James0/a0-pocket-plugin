@@ -467,9 +467,27 @@ def run_page_check(name: str, user: str = "", password: str = "") -> dict:
         return {"error": (probe.stdout + probe.stderr)[-300:]}
 
 
+def ensure_browser(name: str) -> str:
+    """A browser for the page check, in THIS throwaway container only. Agent Zero 2.x ships Playwright's
+    Chrome; v3's image has none. Then Debian's own `chromium` is installed with the container's apt,
+    the way Agent Zero v3's browser plugin installs it: apt checks the archive's signed Release file and
+    each package's SHA256 and stops on a mismatch; Debian builds chromium for amd64 and arm64.
+    Returns "" when a browser is there, else why not."""
+    have = "ls /a0/tmp/playwright/chromium-*/chrome-linux64/chrome || command -v chromium"
+    if in_container(name, "sh", "-c", have).returncode == 0:
+        return ""
+    r = docker("exec", name, "sh", "-c", "apt-get update -q && DEBIAN_FRONTEND=noninteractive "
+               "apt-get install -y -q --no-install-recommends chromium fonts-liberation", timeout=900)
+    ok = r.returncode == 0 and in_container(name, "sh", "-c", have).returncode == 0
+    return "" if ok else ("apt: " + (r.stdout + r.stderr)[-240:])
+
+
 def page_checks(name: str, user: str, password: str) -> None:
     """The pairing page in a real, freshly started browser (house rule 20: checked before any
     hand-over)."""
+    missing = ensure_browser(name)
+    record("page (browser): a browser is in the throwaway (Agent Zero's own, or Debian's chromium "
+           "installed by apt in this container)", not missing, missing)
     r = run_page_check(name, user, password)
     if "error" in r:
         record("page (browser): the check ran", False, r["error"])
@@ -494,6 +512,12 @@ def page_checks(name: str, user: str, password: str) -> None:
     record("page (browser): CONTROL a typed https:// address draws the QR with exactly the field and the code",
            q_https.get("children", 0) > 0 and q_https.get("payload") == want
            and other.get("https_sentence_after_typing") is False, str(q_https)[:160])
+    d = other.get("qr_drawn", {})
+    total = d.get("total") or 0
+    record("page (browser): CONTROL the QR is really drawn on the screen (a screenshot of its box has "
+           "dark and light pixels, each 20-80 %)",
+           total > 0 and all(0.2 <= d.get(k, 0) / total <= 0.8 for k in ("dark", "light")), str(d)[:160])
+    print(f"door_gate: page browser = {r.get('browser', '?')}")
     record("page (browser): with a login set, the no-login warning is hidden",
            other.get("no_login_warning_shown") is False, str(other.get("no_login_warning_shown")))
 
@@ -521,6 +545,7 @@ def no_login_check(image: str, port: int, memory: str, zip_bytes: bytes, zip_nam
         record("no-login: status says login_set is false (the page shows the warning)",
                installed and isinstance(body, dict) and body.get("ok") is True
                and body.get("login_set") is False, f"installed={installed} {str(body)[:100]}")
+        ensure_browser(name)
         r = run_page_check(name)
         shown = r.get("other_port", {}).get("no_login_warning_shown") if "error" not in r else None
         record("no-login (browser): the page shows the no-login warning", shown is True,
