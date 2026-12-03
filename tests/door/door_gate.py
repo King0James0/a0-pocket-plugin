@@ -32,7 +32,7 @@ import uuid
 import zipfile
 
 import stub_model   # tests/door/stub_model.py
-from stub_model import stub_first_token_at, stub_set, stub_start
+from stub_model import stub_first_token_at, stub_set, stub_start, stub_turns
 
 PLUGIN = "a0_pocket"
 PREFIX = f"/api/plugins/{PLUGIN}/v1"
@@ -214,9 +214,26 @@ def wait_ready(base: str, seconds: int = 300) -> bool:
     return False
 
 
+STUB_ERROR = "door stub error"     # stub_model's "error" mode: the failed-run check makes it on purpose
+
+
 def tracebacks(name: str) -> int:
+    """Tracebacks in the container log, minus the ones the failed-run check makes on purpose. A
+    traceback is excused only when its frames pass through litellm AND the stub's error text is in
+    the 3 non-blank lines after its frames, so a plain traceback is never hidden by a later stub line."""
     logs = docker("logs", name, timeout=60)
-    return (logs.stdout + logs.stderr).count("Traceback")
+    count = 0
+    for part in (logs.stdout + logs.stderr).split("Traceback (most recent call last):")[1:]:
+        if not part.strip():
+            continue                   # a "Traceback" line right before the next one: counted there
+        lines = part.split("\n")[1:]
+        i = 0
+        while i < len(lines) and lines[i][:1] in (" ", "\t"):
+            i += 1
+        after = [line for line in lines[i:i + 8] if line.strip()][:3]
+        if not ("/litellm/" in "\n".join(lines[:i]) and STUB_ERROR in "\n".join(after)):
+            count += 1
+    return count
 
 
 def sql(name: str, statement: str, *params) -> str:
@@ -587,6 +604,8 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
     # chat_checks would load a second copy with its own empty RESULTS.
     from chat_checks import chat_checks
     chat_checks(base, name, web, keys, sys.modules[__name__])
+    from stage4_checks import stage4_checks
+    stage4_checks(base, name, web, keys, sys.modules[__name__])
 
     # Pre-flight probe 14: a WebSocket with a wrong Origin is refused; CONTROL the right one connects.
     probe = in_container(name, PY, "-", stdin=WS_PROBE)

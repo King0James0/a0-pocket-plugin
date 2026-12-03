@@ -225,9 +225,9 @@ class PhoneWs(WsHandler):
             # Agent Zero rewrote the text (for example its middle cut of a long reply): send it whole.
             await self._emit({"type": "delta", "context_id": cid, "message_id": m["id"], "no": no,
                               "replace": True, "text": text})
-        elif len(text) > length:
+        elif len(text) > length:                   # the first delta of a subscription is the whole text so far
             await self._emit({"type": "delta", "context_id": cid, "message_id": m["id"], "no": no,
-                              "replace": False, "text": text[length:]})
+                              "replace": length == 0, "text": text[length:]})
         else:
             return
         sent[no] = (len(text), text[-TAIL:])

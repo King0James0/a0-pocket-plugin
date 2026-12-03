@@ -56,13 +56,14 @@ def is_listed(ctx) -> bool:
     return not (task is not None and task.context_id == ctx.id)
 
 
-def get_only(context_id):
-    """The chat, or ChatNotFound. Never creates. A scheduler or background chat is 'not found' too."""
+def get_only(context_id, listed_only: bool = True):
+    """The chat, or ChatNotFound. Never creates. With listed_only (every chat route), a task's own
+    chat or a background chat is 'not found' too; the task routes pass listed_only=False."""
     from agent import AgentContext
 
     cid = str(context_id or "").strip()
-    ctx = AgentContext.get(cid) if cid else None
-    if ctx is None or not is_listed(ctx):
+    ctx = AgentContext.get(cid) if PLAIN_ID.fullmatch(cid) else None   # both modes: never an ID with path parts
+    if ctx is None or (listed_only and not is_listed(ctx)):
         raise ChatNotFound(cid)
     return ctx
 

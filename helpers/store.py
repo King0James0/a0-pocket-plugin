@@ -40,6 +40,27 @@ CREATE TABLE IF NOT EXISTS calls(
   calls INTEGER NOT NULL,
   errors INTEGER NOT NULL,
   PRIMARY KEY(device_id, minute));
+CREATE TABLE IF NOT EXISTS device_tz(device_id TEXT PRIMARY KEY, tz TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS inbox(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  context_id TEXT,
+  task_uuid TEXT,
+  title TEXT NOT NULL,
+  preview TEXT NOT NULL,
+  source_key TEXT NOT NULL,
+  created_at REAL NOT NULL,
+  read_at REAL,
+  UNIQUE(device_id, source_key));
+CREATE INDEX IF NOT EXISTS inbox_device ON inbox(device_id, id);
+CREATE TABLE IF NOT EXISTS runs(
+  run_key TEXT PRIMARY KEY,
+  task_uuid TEXT NOT NULL,
+  context_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  started_at REAL NOT NULL,
+  ended INTEGER NOT NULL);
 """
 
 

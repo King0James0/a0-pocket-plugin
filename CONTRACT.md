@@ -109,7 +109,7 @@ In: `{"code": "ABCD-EFGH", "device_name": "Pixel 8", "app_version": "0.1.0"}` (`
 to 60 characters).
 
 ```json
-{"ok": true, "device_id": "ph-3fa9c1d2e4b5a697", "key": "<43 characters>",
+{"ok": true, "device_id": "ph-947d1cb1df1e923c", "key": "<43 characters>",
  "server": {"plugin": "0.1.0", "contract": "1.0"}}
 ```
 
@@ -121,7 +121,7 @@ minutes: one code for all three), `429` `too_many_attempts`.
 Keyed. Who this phone is, and the server's versions.
 
 ```json
-{"ok": true, "device_id": "ph-3fa9c1d2e4b5a697", "name": "Pixel 8", "plugin": "0.1.0", "contract": "1.0",
+{"ok": true, "device_id": "ph-947d1cb1df1e923c", "name": "phone A", "plugin": "0.1.0", "contract": "1.0",
  "agent_zero": "v2.16"}
 ```
 
@@ -131,7 +131,7 @@ Keyed. This phone forgets the server: its device ID and key are removed. It remo
 a device ID in the body is ignored.
 
 ```json
-{"ok": true, "device_id": "ph-3fa9c1d2e4b5a697"}
+{"ok": true, "device_id": "ph-947d1cb1df1e923c"}
 ```
 
 ### Chats: the rules for every chat route
@@ -162,29 +162,48 @@ More codes of the chat routes:
 
 ### `GET chats_list`
 
-Keyed. `{"ok": true, "chats": [Chat, ...]}`, newest first. A `Chat`:
+Keyed. Every listed chat, newest first; each item of `chats` is a `Chat`:
 
 ```json
-{"id": "Ab3dE5gH", "name": "", "created_at": "...", "last_message": "...", "running": false,
- "paused": false, "log_guid": "...", "log_version": 12, "made_by_phone": true}
+{"ok": true, "chats": [{"id": "jxClhDed", "name": "", "created_at": "2026-12-03T14:58:02.415000+01:00",
+ "last_message": "2026-12-03T14:58:40.120000+01:00", "running": false, "paused": false,
+ "log_guid": "bfc3a82f-dfbb-4337-bfe2-0e818bd2eacb", "log_version": 29, "made_by_phone": true}]}
 ```
+
+`created_at` and `last_message` are ISO 8601 times with the offset of Agent Zero's time zone; a chat
+with no message yet has the time 0 (1970-01-01). `name` is `""` until Agent Zero names the chat.
 
 ### `POST chat_create`
 
-Keyed. In: `{}`. Out: `{"ok": true, "chat": Chat}`.
+Keyed. In: `{}`.
+
+```json
+{"ok": true, "chat": {"id": "jxClhDed", "name": "", "created_at": "2026-12-03T14:58:02.415000+01:00",
+ "last_message": "2026-12-03T14:58:02.415000+01:00", "running": false, "paused": false,
+ "log_guid": "bfc3a82f-dfbb-4337-bfe2-0e818bd2eacb", "log_version": 0, "made_by_phone": true}}
+```
 
 ### `POST chat_delete`
 
-Keyed. In: `{"context_id": "..."}`. Out: `{"ok": true, "context_id": "..."}`. It stops the chat, removes it,
-its scheduled tasks and its attachments. Any paired phone may delete any listed chat.
+Keyed. In: `{"context_id": "..."}`. It stops the chat, removes it, its scheduled tasks and its
+attachments.
+
+```json
+{"ok": true, "context_id": "jxClhDed"}
+```
+ Any paired phone may delete any listed chat.
 
 ### `GET chat_history`
 
 Keyed. In: `?context_id=...&limit=50&before_no=` (`limit` 1-200; `before_no` for older pages).
 
 ```json
-{"ok": true, "context_id": "...", "messages": [Message, ...], "log_guid": "...", "log_version": 31,
- "running": false, "paused": false}
+{"ok": true, "context_id": "jxClhDed", "messages": [
+  {"no": 0, "id": "5b0e8c1a-34f2-4d7e-a1c9-0f6e2b9d8a71", "role": "user", "content": "What is on today?",
+   "timestamp": 1764770282.41, "final": true, "attachments": ["3fa9c1d2e4b5_photo.jpg"]},
+  {"no": 3, "id": "e2a7c9d4-1b6f-4a83-9e05-7c4d2f8b1a36", "role": "assistant", "content": "Two meetings.",
+   "timestamp": 1764770290.87, "final": true, "attachments": []}],
+ "log_guid": "bfc3a82f-dfbb-4337-bfe2-0e818bd2eacb", "log_version": 31, "running": false, "paused": false}
 ```
 
 A `Message`: `{"no": 4, "id": "...", "role": "user" | "assistant", "content": "...", "timestamp": 1764790000.5,
@@ -194,7 +213,12 @@ A `Message`: `{"no": 4, "id": "...", "role": "user" | "assistant", "content": ".
 ### `POST chat_send`
 
 Keyed. In: `{"context_id": "..." (optional), "text": "...", "attachments": ["<name from attachment_upload>"]}`.
-Out: `{"ok": true, "context_id": "...", "message_id": "...", "intervened": false, "created": false}`.
+Out:
+
+```json
+{"ok": true, "context_id": "jxClhDed", "message_id": "bea5d95f-b9b3-4725-8269-8fc7261f5b68",
+ "intervened": false, "created": true}
+```
 
 - Attachments need a `context_id` (an upload needs a chat): with attachments and no `context_id`
   the send is `400` `bad_request` and no chat is made.
@@ -209,20 +233,38 @@ Out: `{"ok": true, "context_id": "...", "message_id": "...", "intervened": false
 
 Keyed. As `chat_send`, but `context_id` is required and no chat is made.
 
+```json
+{"ok": true, "context_id": "jxClhDed", "message_id": "bea5d95f-b9b3-4725-8269-8fc7261f5b68",
+ "intervened": true, "created": false}
+```
+
 ### `POST chat_pause`
 
-Keyed. In: `{"context_id": "...", "paused": true | false}`. Out: `{"ok": true, "context_id": "...", "paused": true}`.
+Keyed. In: `{"context_id": "...", "paused": true | false}`.
+
+```json
+{"ok": true, "context_id": "jxClhDed", "paused": true}
+```
 
 ### `POST chat_stop`
 
-Keyed. In: `{"context_id": "..."}`. Out: `{"ok": true, "context_id": "...", "stopped": true}` (`stopped` is
-false when nothing was running). Agent Zero adds the line "Agent process stopped." to the chat.
+Keyed. In: `{"context_id": "..."}`. `stopped` is false when nothing was running.
+
+```json
+{"ok": true, "context_id": "jxClhDed", "stopped": true}
+```
+ Agent Zero adds the line "Agent process stopped." to the chat.
 
 ### `POST attachment_upload`
 
 Keyed. In: `?context_id=...&filename=photo.jpg`; the body is the file's bytes
-(`Content-Type: application/octet-stream`) with a `Content-Length`, at most 25 MB. Out:
-`{"ok": true, "context_id": "...", "name": "3fa9c1d2e4b5_photo.jpg", "size": 12345, "sha256": "..."}`.
+(`Content-Type: application/octet-stream`) with a `Content-Length`, at most 25 MB.
+
+```json
+{"ok": true, "context_id": "jxClhDed", "name": "3fa9c1d2e4b5_photo.jpg", "size": 12345,
+ "sha256": "5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"}
+```
+
 Send `name` in `chat_send`'s `attachments`. Over 25 MB: `413` `body_too_large`. No `Content-Length`
 (a chunked body) or an empty file: `411` `length_required`. A body that ends before its
 `Content-Length`: `400` `bad_request` (if the phone still listens). A refused upload keeps nothing.
@@ -234,22 +276,269 @@ their type; anything else (also HTML and SVG) as `application/octet-stream`, alw
 `X-Content-Type-Options: nosniff`. A name outside the chat's folder: `403` `path_forbidden`. A missing
 file: `404` `not_found`.
 
+### Tasks: the rules for every task route
+
+- The tasks are Agent Zero's own scheduler tasks: a task made on the phone shows in Agent Zero's task
+  list, and a task made in the web UI shows on the phone.
+- A task made on the phone runs in the phone's time zone (`client_info`); without one, in Agent Zero's.
+  Agent Zero's own time zone is never changed by a phone.
+- A task's own chat is not in `chats_list`; its results come in the what-is-new list.
+
+A `Task`:
+
+```json
+{"uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "name": "Morning news", "state": "idle", "plugin_name": null, "attachments": [], "project_name": null, "project_color": null,
+ "created_at": "2026-12-03T09:00:12.004000+01:00", "updated_at": "2026-12-03T09:00:12.004000+01:00",
+ "last_run": null, "next_run": "2026-12-04T08:00:00+01:00", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
+ "dedicated_context": true, "project": {"name": null, "color": null}, "type": "scheduled",
+ "schedule": {"minute": "0", "hour": "8", "day": "*", "month": "*", "weekday": "*", "timezone": "Europe/Prague"},
+ "schedule_anchor": null, "last_result_preview": "", "last_result_truncated": false, "read_only": false}
+```
+`state` is `idle`, `running`, `disabled` or `error`. `type` may also be `adhoc` or `planned` (made in the
+web UI); those have no `schedule` and no `schedule_anchor`, and a `planned` task has a `plan` instead.
+The times are ISO 8601 with the offset of Agent Zero's time zone, or `null`. `project` repeats
+`project_name` and `project_color` (Agent Zero's own shape). An app ignores fields it does not know. A `read_only` task belongs to another plugin.
+
+More codes of the task, file and what-is-new routes:
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `bad_schedule` | a task's schedule is not a valid cron schedule |
+| 400 | `bad_timezone` | the time zone is not a known IANA name such as `Europe/Prague` |
+| 404 | `task_not_found` | no task of Agent Zero's scheduler has this `task_id` |
+| 409 | `task_busy` | the task is running now |
+| 409 | `task_disabled` | the task is turned off; turn it on first |
+| 413 | `file_too_large` | the file is larger than the most this route sends (100 MB) |
+
+### `GET tasks_list`
+Keyed. Each item of `tasks` is a `Task`.
+
+```json
+{"ok": true, "tasks": [{"uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "name": "Morning news", "state": "idle", "plugin_name": null, "attachments": [], "project_name": null, "project_color": null,
+ "created_at": "2026-12-03T09:00:12.004000+01:00", "updated_at": "2026-12-03T09:00:12.004000+01:00",
+ "last_run": null, "next_run": "2026-12-04T08:00:00+01:00", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
+ "dedicated_context": true, "project": {"name": null, "color": null}, "type": "scheduled",
+ "schedule": {"minute": "0", "hour": "8", "day": "*", "month": "*", "weekday": "*", "timezone": "Europe/Prague"},
+ "schedule_anchor": null, "last_result_preview": "", "last_result_truncated": false, "read_only": false}]}
+```
+
+### `GET task_get`
+Keyed. In: `?task_id=...`. Out: a `Task` with `prompt`, `system_prompt` and `last_result` added.
+`404 task_not_found`.
+
+```json
+{"ok": true, "task": {"uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "name": "Morning news", "state": "idle", "plugin_name": null, "attachments": [], "project_name": null, "project_color": null,
+ "created_at": "2026-12-03T09:00:12.004000+01:00", "updated_at": "2026-12-03T09:00:12.004000+01:00",
+ "last_run": null, "next_run": "2026-12-04T08:00:00+01:00", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
+ "dedicated_context": true, "project": {"name": null, "color": null}, "type": "scheduled",
+ "schedule": {"minute": "0", "hour": "8", "day": "*", "month": "*", "weekday": "*", "timezone": "Europe/Prague"},
+ "schedule_anchor": null, "last_result_preview": "", "last_result_truncated": false, "read_only": false,
+ "prompt": "Read the news and give me five lines.", "system_prompt": "", "last_result": ""}}
+```
+
+### `POST task_create`
+Keyed. In: `{"name": "...", "prompt": "...", "system_prompt": "" (optional), "schedule": {"minute", "hour",
+"day", "month", "weekday"}}` (cron fields; a missing field is `*`). `400 bad_request`, `400 bad_schedule`.
+
+```json
+{"ok": true, "task": {"uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "name": "Morning news", "state": "idle", "plugin_name": null, "attachments": [], "project_name": null, "project_color": null,
+ "created_at": "2026-12-03T09:00:12.004000+01:00", "updated_at": "2026-12-03T09:00:12.004000+01:00",
+ "last_run": null, "next_run": "2026-12-04T08:00:00+01:00", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
+ "dedicated_context": true, "project": {"name": null, "color": null}, "type": "scheduled",
+ "schedule": {"minute": "0", "hour": "8", "day": "*", "month": "*", "weekday": "*", "timezone": "Europe/Prague"},
+ "schedule_anchor": null, "last_result_preview": "", "last_result_truncated": false, "read_only": false}}
+```
+
+### `POST task_delete`
+Keyed. In: `{"task_id": "..."}`. A running task is stopped first; its own chat is removed with it.
+`404 task_not_found`.
+
+```json
+{"ok": true, "task_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43"}
+```
+
+### `POST task_run`
+Keyed. In: `{"task_id": "..."}`. Starts one run now. `409 task_busy`, `409 task_disabled`,
+`404 task_not_found`. The result comes in the what-is-new list.
+
+```json
+{"ok": true, "task": {"uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "name": "Morning news", "state": "running", "plugin_name": null, "attachments": [], "project_name": null, "project_color": null,
+ "created_at": "2026-12-03T09:00:12.004000+01:00", "updated_at": "2026-12-03T09:00:12.004000+01:00",
+ "last_run": "2026-12-03T14:58:40.120000+01:00", "next_run": "2026-12-04T08:00:00+01:00", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
+ "dedicated_context": true, "project": {"name": null, "color": null}, "type": "scheduled",
+ "schedule": {"minute": "0", "hour": "8", "day": "*", "month": "*", "weekday": "*", "timezone": "Europe/Prague"},
+ "schedule_anchor": null, "last_result_preview": "", "last_result_truncated": false, "read_only": false}}
+```
+
+### `POST task_enable`
+Keyed. In: `{"task_id": "..."}`. The task's state becomes `idle`. On a running task: `409 task_busy`.
+
+```json
+{"ok": true, "task": {"uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "name": "Morning news", "state": "idle", "plugin_name": null, "attachments": [], "project_name": null, "project_color": null,
+ "created_at": "2026-12-03T09:00:12.004000+01:00", "updated_at": "2026-12-03T09:00:12.004000+01:00",
+ "last_run": null, "next_run": "2026-12-04T08:00:00+01:00", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
+ "dedicated_context": true, "project": {"name": null, "color": null}, "type": "scheduled",
+ "schedule": {"minute": "0", "hour": "8", "day": "*", "month": "*", "weekday": "*", "timezone": "Europe/Prague"},
+ "schedule_anchor": null, "last_result_preview": "", "last_result_truncated": false, "read_only": false}}
+```
+
+### `POST task_disable`
+Keyed. In: `{"task_id": "..."}`. The task's state becomes `disabled`. A run in progress ends normally;
+no new run starts.
+
+```json
+{"ok": true, "task": {"uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "name": "Morning news", "state": "disabled", "plugin_name": null, "attachments": [], "project_name": null, "project_color": null,
+ "created_at": "2026-12-03T09:00:12.004000+01:00", "updated_at": "2026-12-03T09:00:12.004000+01:00",
+ "last_run": null, "next_run": "2026-12-04T08:00:00+01:00", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
+ "dedicated_context": true, "project": {"name": null, "color": null}, "type": "scheduled",
+ "schedule": {"minute": "0", "hour": "8", "day": "*", "month": "*", "weekday": "*", "timezone": "Europe/Prague"},
+ "schedule_anchor": null, "last_result_preview": "", "last_result_truncated": false, "read_only": false}}
+```
+
+### `POST client_info`
+Keyed. In: `{"tz": "Europe/Prague"}`. Send it at every start and when the phone's zone changes.
+
+```json
+{"ok": true, "tz": "Europe/Prague"}
+```
+
+What a refusal means for the app:
+- `400 bad_timezone`: the server does not know this zone name (empty, over 64 characters, or not in
+  its time zone list). The zone stored before stays; with none stored, the tasks this phone makes run
+  in Agent Zero's zone. Everything else works. The app does not send the same name again until the
+  phone's zone changes, and it may say that tasks use the server's zone.
+- Every other code means what it means on any keyed route (`401`: pair again; `409`: update; `429`:
+  wait; `503`: the plugin is off). None of them changes the stored zone.
+
+### `GET files_get`
+Keyed. In: `?path=...` (absolute, or relative to Agent Zero's work folder). Out: the file as a download.
+It serves only files under Agent Zero's work folder, its projects folder and this plugin's attachment
+folder, read from Agent Zero at each call. Outside them (also by `..` or a symlink): `403 path_forbidden`,
+whether or not the file exists. A missing file inside them: `404 not_found`. Over 100 MB: `413 file_too_large`.
+
+### The what-is-new list
+
+Rows wait here until the phone reads them; each phone has its own rows and never sees another phone's.
+A row is made when:
+- a reply ends in a chat of `chats_list` (`kind: "reply"`), for every phone, also the one that sent it;
+- a scheduled run ends with a result (`kind: "task_result"`);
+- a scheduled run ended with no result: stopped, failed or deleted (`kind: "task_no_result"`; `preview`
+  is the error text or "The run ended with no result."). It shows the next time a phone reads the list,
+  the count or the tasks.
+Nothing is recorded while the plugin is turned off. A phone paired later does not get older rows. Each
+phone keeps its newest 500 rows.
+A scheduled run counts only in the task's own chat (the start hook compares the task's `context_id`
+with the chat). No door record covers this check: no public Agent Zero 2.16 route builds a task that
+runs in another chat.
+
+A `Row` is one item of `inbox_list`'s `items`. `preview` is at most 300 characters; `created_at` is in
+seconds. A `reply` row has a `context_id` and `"task_uuid": null`; a task row has both.
+
+### `GET inbox_list`
+Keyed. In: `?limit=50&before_id=` (`limit` 1-100, 50 when left out; `before_id` for older pages).
+Newest first.
+
+```json
+{"ok": true, "items": [
+  {"id": 18, "kind": "task_result", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
+   "task_uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "title": "Morning news", "preview": "Five lines.",
+   "created_at": 1764831601.2, "read": false},
+  {"id": 17, "kind": "reply", "context_id": "jxClhDed", "task_uuid": null, "title": "What is on today?",
+   "preview": "Two meetings.", "created_at": 1764770290.9, "read": true}],
+ "unread": 1}
+```
+
+### `GET inbox_unread_count`
+Keyed.
+
+```json
+{"ok": true, "unread": 3}
+```
+
+### `POST inbox_mark_read`
+Keyed. In: `{"ids": [17, 18]}` (1-200) or `{"all": true}` or `{"context_id": "..."}` (every row of that chat;
+send it when the app opens the chat).
+
+```json
+{"ok": true, "changed": 2}
+```
+
+
+### `POST inbox_delete`
+Keyed. In: `{"ids": [17]}` (1-200) or `{"all": true}`. Another phone's ids delete nothing.
+
+```json
+{"ok": true, "deleted": 1}
+```
+
 ### The live socket (`/ws`)
 
-Connect Socket.IO to `<server>/ws` (namespace `/ws`) with `auth = {"handlers": ["plugins/a0_pocket/v1/ws"]}`
-and an `Origin` header equal to the address the phone dialled. Then, within 10 seconds:
+**Connect.** Socket.IO 5 over Engine.IO 4 (python-socketio 5 on the server):
 
-1. `hello` `{"key": "<device_id>.<key>", "contract": "1.0"}` -> ack data `{"ok": true, "device_id": "...", "contract": "1.0"}`.
-2. `subscribe` `{"context_id": "...", "log_guid": "...", "from_version": 31}` -> `{"ok": true, "context_id": "..."}`.
+- URL: `<server>/socket.io/?EIO=4&transport=websocket` (the Socket.IO path is Agent Zero's default,
+  `/socket.io/`); namespace `/ws`. The websocket transport works from the first request; HTTP
+  long-polling works too.
+- `Origin` header: required. Its scheme, host and port must equal the address the phone dialled
+  (`https://host:port`; a left-out port counts as 443 for `https`). A missing or different `Origin`
+  is refused at the handshake. Agent Zero also accepts the host of `X-Forwarded-Host` behind a proxy.
+- Namespace connect auth: `{"handlers": ["plugins/a0_pocket/v1/ws"]}`. The list names the plugin's
+  socket handler; no login cookie and no CSRF token are needed.
+- The server pings every 45 s and drops a client that does not answer in 120 s (Agent Zero's
+  defaults; its owner can change them). A Socket.IO client answers by itself.
+
+Then, within 10 seconds:
+
+1. `hello` `{"key": "<device_id>.<key>", "contract": "1.0"}`, sent WITH an acknowledgement.
+2. `subscribe` `{"context_id": "...", "log_guid": "...", "from_version": 31}`, with an acknowledgement.
    Without `from_version` the socket sends only what happens from now on. One subscription per
-   socket; a new `subscribe` replaces it. `unsubscribe` `{}` ends it.
+   socket; a new `subscribe` replaces it. `unsubscribe` `{}` ends it (answer `{"ok": true}`).
+
+**The answer (acknowledgement).** Agent Zero wraps the plugin's answer. The ack argument is ONE
+object; the plugin's own answer is `results[0].data`:
+
+```json
+{"correlationId": "1f0c6a52-9d3e-4b71-8a2c-5e7d9b4f3a10", "results": [
+ {"handlerId": "<the plugin's handler>", "ok": true, "correlationId": "1f0c6a52-9d3e-4b71-8a2c-5e7d9b4f3a10",
+  "data": {"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.0"}}]}
+```
+
+- `results[0].ok` is Agent Zero's own flag (the handler ran). The plugin's answer is `data`, with its
+  own `ok`. A refused `subscribe` is `results[0].ok: true` with
+  `data` = `{"ok": false, "error": {"code": "chat_not_found", "message": "This chat does not exist on the server."}}`.
+- `results[0].ok: false` (with `error: {"code", "error"}`, Agent Zero's codes such as `HANDLER_ERROR`)
+  is a server failure: treat it as `server_error`.
+- `handlerId` and `correlationId` are Agent Zero's; the app does not depend on their text.
+  `durationMs` may be there too.
+- `results` is EMPTY for an event the plugin ignores (an unknown name). A refused `hello` gets no
+  answer at all: the server closes the socket first.
+
+The answers, as `results[0].data`:
+
+```json
+{"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.0"}
+```
+
+```json
+{"ok": true, "context_id": "jxClhDed"}
+```
 
 A socket with no valid key gets **no event** and is closed: no `hello` in 10 s, a wrong or removed key,
 a wrong contract MAJOR, the plugin turned off, or a 4th socket of one phone (at most 3). The app calls
 `GET session` to learn why. A removed phone's subscribed socket closes within 5 seconds, and it can
 start no new subscription. Unknown event names are ignored.
 
-The server sends one event name, `a0pocket`; its envelope's `data` is one of:
+**The events.** The server sends one event name, `a0pocket`. Its one argument is Agent Zero's
+envelope; the plugin's event is the envelope's `data`:
+
+```json
+{"handlerId": "<the plugin's handler>", "eventId": "8d2b6f1e-4a7c-4e93-b05d-1c9e3f7a2b64",
+ "correlationId": "c3e9a1f7-5b2d-4c86-9e04-7a1f6d3b8e25", "ts": "2026-12-03T13:58:41.002Z",
+ "data": {"type": "state", "context_id": "jxClhDed", "running": false, "paused": false,
+          "log_guid": "bfc3a82f-dfbb-4337-bfe2-0e818bd2eacb", "log_version": 29}}
+```
+
+`handlerId`, `eventId`, `correlationId` and `ts` are Agent Zero's; the app reads only `data`. `data`
+is one of:
 
 | `type` | Fields | When |
 |---|---|---|
@@ -260,6 +549,38 @@ The server sends one event name, `a0pocket`; its envelope's `data` is one of:
 | `reset` | `context_id, log_guid` | the chat was reset: drop what you have and read the history again |
 | `chat_gone` | `context_id` | the chat was deleted; the subscription ends |
 
+One `data` of each type:
+
+```json
+{"type": "delta", "context_id": "jxClhDed", "message_id": "e2a7c9d4-1b6f-4a83-9e05-7c4d2f8b1a36", "no": 3,
+ "replace": false, "text": "Two meet"}
+```
+
+```json
+{"type": "message", "context_id": "jxClhDed", "no": 3, "id": "e2a7c9d4-1b6f-4a83-9e05-7c4d2f8b1a36",
+ "role": "assistant", "content": "Two meetings.", "timestamp": 1764770290.87, "final": true, "attachments": []}
+```
+
+```json
+{"type": "activity", "context_id": "jxClhDed", "no": 2, "kind": "tool", "heading": "Using tool 'search_engine'"}
+```
+
+```json
+{"type": "state", "context_id": "jxClhDed", "running": false, "paused": false,
+ "log_guid": "bfc3a82f-dfbb-4337-bfe2-0e818bd2eacb", "log_version": 29}
+```
+
+```json
+{"type": "reset", "context_id": "jxClhDed", "log_guid": "6a4d1e8b-2f3c-4b97-a05e-9c8d7b1f2e43"}
+```
+
+```json
+{"type": "chat_gone", "context_id": "jxClhDed"}
+```
+
+On a subscription, the first `delta` of each message has `replace: true` (the whole text so far, also
+after a replay from `from_version`); later deltas of it add. A replay sends a finished message as one
+`message` event, never as deltas.
 The events of one reply arrive in order. A `message` with a `no` the app already holds replaces
 that message. After a new `subscribe`, one late event of the old chat can still arrive: the app
 drops every event whose `context_id` is not the chat it subscribed to last. The app may send

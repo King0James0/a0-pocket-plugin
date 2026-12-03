@@ -317,6 +317,7 @@ def chat_checks(base: str, name: str, web, keys: dict, door) -> None:
     reply_checks(base, name, web, cid, key1, key2, hello1, hello2, door)
     door.stub_set(name, "slow")
     slow_checks(base, name, web, key1, hello1, door)
+    resume_delta_checks(base, name, key1, hello1, door)    # still the slow stub
     hygiene_checks(base, name, web, cid, hello1, door)
     delete_checks(base, name, web, key1, hello1, door)
 
@@ -629,6 +630,62 @@ def slow_checks(base, name, web, key, hello, door) -> None:
     s4, after = door.phone(base, "POST", "/chat_stop", body={"context_id": cid}, key=key)
     record("slow: CONTROL a second stop answers stopped=false (nothing runs)",
            s4 == 200 and after.get("stopped") is False, f"{s4} {after}")
+
+
+def _app_text(text: str, d: dict) -> str:
+    """The app's rule for a delta: replace -> the whole text so far; else add."""
+    return d.get("text", "") if d.get("replace") else (text or "") + d.get("text", "")
+
+
+def resume_delta_checks(base, name, key, hello, door) -> None:
+    """CONTRACT: on a subscription the FIRST delta of each message is replace:true, also on a replay from
+    from_version. So a phone that already holds part of a growing reply and subscribes again (a reconnect)
+    does not double it. Needs the slow stub (about 6 s of deltas)."""
+    record = door.record
+    cid = door.phone(base, "POST", "/chat_create", body={}, key=key)[1].get("chat", {}).get("id", "")
+    hist = door.phone(base, "GET", f"/chat_history?context_id={cid}", key=key)[1]
+    p = Probe(name, door.PY, [
+        {"op": "connect", "id": "live"}, {"op": "hello", "id": "live", "data": hello},
+        {"op": "subscribe", "id": "live", "data": {"context_id": cid}},
+        {"op": "mark", "name": "ready"},
+        {"op": "wait_events", "id": "live", "type": "delta", "timeout": 20},
+        {"op": "sleep", "s": 1.0},                                   # the live phone now holds part of the reply
+        {"op": "connect", "id": "late"}, {"op": "hello", "id": "late", "data": hello},
+        {"op": "subscribe", "id": "late", "data": {"context_id": cid, "log_guid": hist.get("log_guid"),
+                                                   "from_version": hist.get("log_version")}},
+        {"op": "sleep", "s": 9}])
+    ready = p.wait_mark("ready", 60)
+    s, _ = door.phone(base, "POST", "/chat_send", body={"context_id": cid, "text": "door resume"}, key=key) \
+        if ready else (0, {})
+    r = p.finish()
+    live, late = r.get("live", {}), r.get("late", {})
+    final = next((e["data"] for e in live.get("events", []) if e["data"].get("type") == "message"
+                  and e["data"].get("role") == "assistant" and e["data"].get("final")), {})
+    no, full = final.get("no"), final.get("content", "")
+    cut = next((a["t0"] for a in late.get("acks", []) if a["event"] == "subscribe"), -1.0)
+
+    def deltas(rec, before=None):
+        return [e["data"] for e in rec.get("events", []) if e["data"].get("type") == "delta"
+                and e["data"].get("no") == no and (before is None or e["t"] < before)]
+
+    live_all = held = ""
+    for d in deltas(live):
+        live_all = _app_text(live_all, d)
+    for d in deltas(live, cut):                                      # what the phone held when it subscribed again
+        held = _app_text(held, d)
+    late_d = deltas(late)
+    app = held
+    for d in late_d:
+        app = _app_text(app, d)
+    control = s == 200 and len(deltas(live)) >= 2 and bool(live_all) and full.startswith(live_all)
+    record("ws resume CONTROL: a live phone gets >= 2 deltas of a slow reply, and they build a start of the final text",
+           control, f"send={s} live_deltas={len(deltas(live))} built={len(live_all)} final={len(full)}")
+    record("ws resume: a phone that subscribes again MID-reply gets that reply's first delta as replace:true, and "
+           "the text it held plus the new deltas is a start of the final text (no doubled text)",
+           control and bool(held) and bool(late_d) and late_d[0].get("replace") is True
+           and full.startswith(app) and len(app) >= len(held),
+           f"held={len(held)} late_deltas={len(late_d)} first_replace={late_d[0].get('replace') if late_d else None} "
+           f"app={len(app)} final={len(full)} doubled={not full.startswith(app)}")
 
 
 def hygiene_checks(base, name, web, cid, hello, door) -> None:

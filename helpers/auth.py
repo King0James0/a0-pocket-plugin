@@ -204,14 +204,16 @@ def list_devices() -> list[dict]:
 def remove_device(device_id: str) -> bool:
     with store.connect(write=True) as con:
         gone = con.execute("DELETE FROM devices WHERE id=?", (str(device_id),)).rowcount
-        con.execute("DELETE FROM calls WHERE device_id=?", (str(device_id),))
+        for table in ("calls", "inbox", "device_tz"):
+            con.execute(f"DELETE FROM {table} WHERE device_id=?", (str(device_id),))
     return gone == 1
 
 
 def remove_all() -> int:
     with store.connect(write=True) as con:
         n = con.execute("DELETE FROM devices").rowcount
-        con.execute("DELETE FROM calls")
+        for table in ("calls", "inbox", "device_tz"):
+            con.execute(f"DELETE FROM {table}")
     return n
 
 
@@ -219,3 +221,15 @@ def device_exists(device_id: str) -> bool:
     """The live socket's re-check: a removed phone's stream ends within 5 s."""
     with store.connect() as con:
         return con.execute("SELECT 1 FROM devices WHERE id=?", (str(device_id),)).fetchone() is not None
+
+
+def device_tz(device_id: str) -> str | None:
+    """This phone's time zone (client_info), or None: then a new task takes Agent Zero's own zone."""
+    with store.connect() as con:
+        row = con.execute("SELECT tz FROM device_tz WHERE device_id=?", (str(device_id),)).fetchone()
+    return row["tz"] if row else None
+
+
+def set_device_tz(device_id: str, tz: str) -> None:
+    with store.connect(write=True) as con:
+        con.execute("INSERT OR REPLACE INTO device_tz(device_id, tz) VALUES(?, ?)", (str(device_id), tz))

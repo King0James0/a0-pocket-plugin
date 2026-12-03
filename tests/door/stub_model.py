@@ -41,6 +41,28 @@ def mode():
     except OSError:
         return "fast"
 
+def seen(req):
+    out = []
+    for m in req.get("messages") or []:
+        c = m.get("content")
+        if isinstance(c, list):
+            c = " ".join(str(p.get("text", "")) for p in c if isinstance(p, dict))
+        out.append(str(c or ""))
+    return "\n".join(out)
+
+def reply_for(req):
+    text = TEXT * 3 if mode() == "long" else TEXT          # "long": over 300 characters (the preview cap)
+    if mode() == "sub":
+        sent = seen(req)
+        if "DOOR-SUB-DONE" in sent:                         # the top agent, after the sub-agent's answer
+            text = "Door main reply after the sub-agent."
+        elif "DOOR-SUB-TASK" in sent:                       # the sub-agent itself
+            text = "DOOR-SUB-DONE"
+        else:                                               # the top agent's first call
+            return json.dumps({"tool_name": "call_subordinate",
+                               "tool_args": {"message": "DOOR-SUB-TASK", "reset": True}})
+    return json.dumps({"tool_name": "response", "tool_args": {"text": text}})
+
 def note(row):
     with LOCK, open(os.path.join(DIR, "turns.jsonl"), "a") as f:
         f.write(json.dumps(row) + "\n")
@@ -71,9 +93,11 @@ class H(BaseHTTPRequestHandler):
             return self._json(404, {"error": {"message": "not found"}})
         model = str(req.get("model") or "")
         is_chat = model.endswith(CHAT)                      # litellm may send "openai/<name>" or "<name>"
+        if is_chat and mode() == "error":                   # a 400 is not retried (models.py _is_transient_litellm_error)
+            return self._json(400, {"error": {"message": "door stub error", "type": "invalid_request_error"}})
         # The response tool request Agent Zero accepts as a final answer. tool_name FIRST, so the
         # reply text starts streaming at once.
-        content = json.dumps({"tool_name": "response", "tool_args": {"text": TEXT}}) if is_chat else "Door chat"
+        content = reply_for(req) if is_chat else "Door chat"
         start = time.time()
         if not req.get("stream"):
             note({"model": model, "stream": False, "t_start": start, "t_first_text": start, "t_end": time.time()})
@@ -172,7 +196,7 @@ def stub_start(name: str, web) -> dict:
 
 
 def stub_set(name: str, mode: str) -> None:
-    _exec(name, "sh", "-c", f"echo {'slow' if mode == 'slow' else 'fast'} > {STUB_DIR}/mode")
+    _exec(name, "sh", "-c", f"echo {mode if mode in ('fast', 'slow', 'sub', 'error', 'long') else 'fast'} > {STUB_DIR}/mode")
 
 
 def stub_turns(name: str) -> list[dict]:
