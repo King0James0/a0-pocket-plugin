@@ -11,10 +11,10 @@ Each entry: what, and the bar that makes it done. A built entry is stamped at it
   versions and what to update. Bar: an older and a newer MAJOR each get the sentence; the same
   MAJOR works.
 - **BUILT 2026-12-03, commit 172f285.** **P3 — one key and one device ID per phone, and pairing.**
-  Bar: CONTRACT.md "pairing" and the door gate's pairing checks, both directions. Still open from
-  this bar: a removed key's open live stream ends (P2a, the stream is built there).
-- **P2a — the chat routes and live events.** Bar: every chat route answers at the door as
-  CONTRACT.md says; live events reach only the phone they belong to.
+  Bar: CONTRACT.md "pairing" and the door gate's pairing checks, both directions. Its last part,
+  a removed key's open live stream ends, was built with P2a in commit f8945c7.
+- **BUILT 2026-12-03, commit f8945c7.** **P2a — the chat routes and live events.** Bar: every chat
+  route answers at the door as CONTRACT.md says; live events reach only the phone they belong to.
 - **P2b — tasks, files, health details.** Bar: task routes match Agent Zero's scheduler; a file
   path outside the allowed folders is refused.
 - **P4 — the what-is-new list.** Bar: a reply or a scheduled result that ends while the app is
