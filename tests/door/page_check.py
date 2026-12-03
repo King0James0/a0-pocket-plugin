@@ -142,6 +142,16 @@ async def check(port: int, user: str, password: str) -> dict:
         await page.goto(base + "/")
         out["ui_ready"] = await page.until(
             "typeof globalThis.openModal === 'function' && !!globalThis.QRCode && !!globalThis.Alpine", 60)
+        # The user's own path: the Plugins list first, then our page. Agent Zero v3 throws a RangeError in
+        # Alpine on the FIRST modal of every session, whatever page it shows (its own pages too; measured).
+        # So the list's errors are kept apart, and only errors after our page opens count against it.
+        await page.js("globalThis.openModal('components/plugins/list/plugin-list.html'); true")
+        out["plugins_list_open"] = await page.until("document.querySelectorAll('.modal').length > 0", 30)
+        await asyncio.sleep(1)
+        await page.js("globalThis.closeModal?.(); true")
+        await asyncio.sleep(1)
+        out["plugins_list_errors"] = list(page.errors)
+        page.errors.clear()
         await page.js("globalThis.openModal('/plugins/a0_pocket/webui/main.html'); true")
         out["page_open"] = await page.until(
             "!!document.getElementById('a0pocket-url') && Alpine.store('a0pocketPair')?.loaded === true", 30)

@@ -496,8 +496,11 @@ def page_checks(name: str, user: str, password: str) -> None:
     for label, p in (("a non-default port", other), ("the default port", default)):
         record(f"page (browser): opens from the Plugins path on {label}, no page error; "
                "CONTROL a planted error is caught",
-               p.get("page_open") is True and p.get("page_errors") == [] and p.get("planted_error_caught") is True,
-               f"open={p.get('page_open')} errors={p.get('page_errors')} planted={p.get('planted_error_caught')}")
+               p.get("plugins_list_open") is True and p.get("page_open") is True and p.get("page_errors") == []
+               and p.get("planted_error_caught") is True,
+               f"list={p.get('plugins_list_open')} open={p.get('page_open')} errors={p.get('page_errors')} "
+               f"planted={p.get('planted_error_caught')} (Agent Zero's own Plugins list, before: "
+               f"{len(p.get('plugins_list_errors') or [])} error(s))")
     record("page (browser): the address field keeps a non-default port",
            other.get("field") == "http://127.0.0.1:18080", str(other.get("field")))
     record("page (browser): CONTROL on the default port the field has no port",
