@@ -19,9 +19,12 @@ Each entry: what, and the bar that makes it done. A built entry is stamped at it
   path outside the allowed folders is refused.
 - **BUILT 2026-12-03, commit 71d960c.** **P4 — the what-is-new list.** Bar: a reply or a scheduled result that ends while the app is
   closed is in the list at the next open; one phone never sees another phone's rows.
-- **P6 — the release gate on the newest Agent Zero.** Bar: one command, one PASS or FAIL line per
+- **BUILT 2026-12-03, commit c4ab10a (the route lines were measured through the door gate;
+  `tools/release_gate.py` itself first runs in the release round).** **P6 — the release gate on
+  the newest Agent Zero.** Bar: one command, one PASS or FAIL line per
   route, for each supported Agent Zero version and `latest`.
-- **P7 — the gate document and the opsec sweep.** Bar: BUILD_GATE.md names the per-commit suite
+- **BUILT 2026-12-03, commit c4ab10a.** **P7 — the gate document and the opsec sweep.** Bar:
+  BUILD_GATE.md names the per-commit suite
   and the release gate; the sweep catches its planted control.
 
 ## Agent Zero gaps seen from the plugin (information; not plugin work unless a line says so)
