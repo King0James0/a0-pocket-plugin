@@ -45,14 +45,15 @@ def check_handshake(fails):
 
 
 def route_files():
+    """The phone routes (api/v1). The pairing page's handler (api/admin) is not in the contract."""
     out = {}
-    api = os.path.join(ROOT, "api")
-    for base, _dirs, files in os.walk(api):
+    v1 = os.path.join(ROOT, "api", "v1")
+    for base, _dirs, files in os.walk(v1):
         for f in files:
             if not f.endswith(".py") or f.startswith("_"):
                 continue
             path = os.path.join(base, f)
-            rel = os.path.relpath(path, os.path.join(api, "v1")).replace(os.sep, "/")[:-3]
+            rel = os.path.relpath(path, v1).replace(os.sep, "/")[:-3]
             with open(path, encoding="utf-8") as fh:
                 text = fh.read()
             m = re.search(r"def get_methods\(cls\)[^\n]*\n\s*return \[([^\]]*)\]", text)

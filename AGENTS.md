@@ -35,6 +35,16 @@ phone at the next update. Follow these rules exactly. They are not suggestions.
    commit.
 9. **Resource hygiene:** no event loop created per call, every queue bounded, every external call
    capped in time, every live stream detects a dead client.
+10. **A phone proves itself with its key only** (`X-A0Pocket-Key: <device_id>.<key>`, checked in
+    `PhoneHandler` before the contract). Only `health` and `pair` set `requires_key = False`. A web
+    login cookie never counts on a phone route, and no answer depends on the caller's address or an
+    `X-Forwarded-For` header. The store keeps only the key's SHA-256.
+11. **The pairing page's handler (`api/admin/pairing.py`) is a plain `ApiHandler` with Agent Zero's
+    login and CSRF checks ON, and it never imports `phone_api`** (the loader could pick
+    `PhoneHandler`, which turns both checks off). Never import one route file from another.
+12. **All state that must last is in `helpers/store.py` (`pocket.db`).** A write that reads first
+    runs in `store.connect(write=True)` (`BEGIN IMMEDIATE`); an exception inside that block rolls the
+    write back, so record a failure first and raise after the block.
 
 ## Build discipline
 - **Per change:** `python tests/run_all.py` (the unit smokes and the opsec sweep, no Agent Zero
@@ -57,7 +67,9 @@ phone at the next update. Follow these rules exactly. They are not suggestions.
   must be listed in `get_methods()` (default POST only).
 - `ApiHandler.handle_request` turns an exception into a 500 with the error TEXT; `PhoneHandler`
   overrides it for that reason.
-- `requires_auth` lets every caller through when Agent Zero has no login set.
+- `requires_auth` lets every caller through when Agent Zero has no login set (the pairing page then
+  shows a warning). `csrf_protect` accepts the `X-CSRF-Token` header OR the `csrf_token_<runtime>`
+  cookie. `/api/csrf_token` gives a token with no login set only to an allowed Origin.
 - The dispatch caches the wrapped handler per path and skips the method check after the first call.
 - `plugins.get_toggle_state(name)` gives `"enabled"` / `"disabled"`; the route dispatch never reads it.
 - `plugins.get_plugin_config(name)` returns the saved `config.json` OR the defaults, never merged.

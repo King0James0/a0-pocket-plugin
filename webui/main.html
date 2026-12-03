@@ -1,0 +1,65 @@
+<html class="a0pocket-modal">
+<head>
+  <title>A0 Pocket</title>
+  <script type="module">import { store } from '/plugins/a0_pocket/webui/pairing-store.js';</script>
+  <style>
+    .a0p { display: flex; flex-direction: column; gap: 1rem; max-width: 46rem; }
+    .a0p-warn { border-left: 4px solid var(--color-warning, #e0a800); padding: .5rem .75rem; }
+    .a0p-qr { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    .a0p-qr-box { background: #ffffff; padding: 8px; line-height: 0; }
+    .a0p-code { font-family: monospace; font-size: 1.6rem; letter-spacing: .15em; }
+    .a0p-row { display: flex; justify-content: space-between; gap: .5rem; padding: .5rem 0;
+               border-bottom: 1px solid var(--color-border, #8884); }
+    .a0p-muted { opacity: .7; font-size: .9em; }
+  </style>
+</head>
+<body>
+<div class="a0p" x-data="{ destroy() { $store.a0pocketPair.unmount(); } }" x-init="$store.a0pocketPair.mount()">
+
+  <div class="a0p-warn" id="a0pocket-no-login" x-show="$store.a0pocketPair.loaded && !$store.a0pocketPair.loginSet">
+    Agent Zero has no login set, so anybody who can open this web page can pair a phone.
+    Set AUTH_LOGIN and AUTH_PASSWORD for Agent Zero to close this.
+  </div>
+
+  <section>
+    <div class="section-title">Pair a phone</div>
+    <div class="field">
+      <div class="field-label">
+        <div class="field-title">Server address for the phone</div>
+        <div class="field-description">The address your phone uses to reach this Agent Zero. It is taken from this page. Change it if your phone uses another address.</div>
+      </div>
+      <div class="field-control">
+        <input type="text" id="a0pocket-url" aria-label="Server address" x-model="$store.a0pocketPair.url" @input="$store.a0pocketPair.drawQr()">
+      </div>
+    </div>
+    <div class="a0p-warn" id="a0pocket-https" x-show="!$store.a0pocketPair.isHttps()">
+      The phone needs an https:// address. Turn on HTTPS for this server, then type that address above.
+    </div>
+    <button type="button" class="button confirm" id="a0pocket-make" :disabled="$store.a0pocketPair.busy" @click="$store.a0pocketPair.makeCode()">Make a pairing code</button>
+    <div class="a0p-qr" x-show="$store.a0pocketPair.code">
+      <div class="a0p-qr-box" id="a0pocket-qr" x-show="$store.a0pocketPair.isHttps()"></div>
+      <div>
+        <div class="a0p-code" id="a0pocket-code" x-text="$store.a0pocketPair.code"></div>
+        <div class="a0p-muted" x-text="$store.a0pocketPair.expiryText()"></div>
+        <div class="a0p-muted">Scan the code with the A0 Pocket app, or type the address and the code. The code works one time.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Paired phones</div>
+    <div class="a0p-muted" x-show="!$store.a0pocketPair.phones.length">No phone is paired.</div>
+    <template x-for="p in $store.a0pocketPair.phones" :key="p.id">
+      <div class="a0p-row">
+        <div>
+          <strong x-text="p.name"></strong> <span class="a0p-muted" x-text="p.id"></span>
+          <div class="a0p-muted" x-text="$store.a0pocketPair.phoneLine(p)"></div>
+        </div>
+        <button type="button" class="button cancel" :disabled="$store.a0pocketPair.busy" @click="$store.a0pocketPair.remove(p)">Remove</button>
+      </div>
+    </template>
+    <button type="button" class="button cancel" x-show="$store.a0pocketPair.phones.length > 1" :disabled="$store.a0pocketPair.busy" @click="$store.a0pocketPair.removeAll()">Remove all phones</button>
+  </section>
+</div>
+</body>
+</html>

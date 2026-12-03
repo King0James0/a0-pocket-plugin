@@ -45,7 +45,7 @@ def ensure() -> None:
     try:
         import os
 
-        os.makedirs(data_dir(), exist_ok=True)
+        os.makedirs(data_dir(), mode=0o700, exist_ok=True)
     except Exception as e:
         _log(f"could not make the data folder: {e}")
 
