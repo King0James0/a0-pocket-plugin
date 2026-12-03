@@ -31,6 +31,9 @@ import urllib.request
 import uuid
 import zipfile
 
+import stub_model   # tests/door/stub_model.py
+from stub_model import stub_first_token_at, stub_set, stub_start
+
 PLUGIN = "a0_pocket"
 PREFIX = f"/api/plugins/{PLUGIN}/v1"
 HEADER = "X-A0Pocket-Contract"
@@ -39,7 +42,8 @@ DATA_DIR = f"/a0/usr/{PLUGIN}"
 DB = f"{DATA_DIR}/pocket.db"
 PLUGIN_DIR = f"/a0/usr/plugins/{PLUGIN}"
 PAGE = f"/api/plugins/{PLUGIN}/admin/pairing"
-PY = "/opt/venv-a0/bin/python"
+PY = "/opt/venv-a0/bin/python"   # set per container by pick_python()
+PYTHONS = ("/opt/venv-a0/bin/python", "/usr/local/bin/python")   # Agent Zero 2.x, then v3
 
 RESULTS: list[tuple[str, bool, str]] = []
 BODIES: list[bytes] = []
@@ -60,6 +64,18 @@ def in_container(name: str, *cmd: str, stdin: str | None = None) -> subprocess.C
     args = ["exec"] + (["-i"] if stdin is not None else []) + [name, *cmd]
     return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=120,
                           input=stdin)
+
+
+def pick_python(name: str) -> bool:
+    """Use the first Python in PYTHONS that can import Agent Zero's own web packages (aiohttp: the
+    door's async socket client needs it): Agent Zero 2.x
+    runs from /opt/venv-a0, v3 from the image's /usr/local/bin/python. A bare Python never passes."""
+    global PY
+    for path in PYTHONS:
+        if in_container(name, path, "-c", "import flask, socketio, aiohttp").returncode == 0:
+            PY = stub_model.PY = path
+            return True
+    return False
 
 
 def path_exists(name: str, path: str) -> bool:
@@ -379,6 +395,9 @@ def pairing_checks(base: str, name: str, web: Http, user: str, password: str) ->
     status, body = phone(base, "POST", "/pair", body=b'{"code": "' + b"x" * 5000 + b'"}')
     record("limit: a pairing body over 4 KB is a 413 body_too_large",
            status == 413 and err_code(body) == "body_too_large", f"{status}")
+    status, body = phone(base, "POST", "/pair", body=b'{"code": "ZZZZ-ZZZZ", "device_name": ')
+    record("input: a body that is not valid JSON is a 400 bad_request, not a 500",
+           status == 400 and err_code(body) == "bad_request", f"{status} {body}")
     chunk_headers = {"Content-Type": "application/json", HEADER: "1.0"}
     small = [b'{"code": "ZZZZ-ZZZZ", ', b'"device_name": "chunked"}']
     s_small, _, r_small = raw_post(base, PREFIX + "/pair", iter(small), chunk_headers, chunked=True)
@@ -564,9 +583,13 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
 
     keys = pairing_checks(base, name, web, user, password)
     page_checks(name, user, password)
+    # The 5th argument is THIS module: door_gate runs as __main__, and `import door_gate` in
+    # chat_checks would load a second copy with its own empty RESULTS.
+    from chat_checks import chat_checks
+    chat_checks(base, name, web, keys, sys.modules[__name__])
 
     # Pre-flight probe 14: a WebSocket with a wrong Origin is refused; CONTROL the right one connects.
-    probe = in_container(name, "/opt/venv-a0/bin/python", "-", stdin=WS_PROBE)
+    probe = in_container(name, PY, "-", stdin=WS_PROBE)
     lines = probe.stdout.strip().splitlines()
     if len(lines) == 2:
         record("ws: CONTROL the matching Origin connects", lines[0] == "connected", lines[0])
@@ -645,6 +668,9 @@ def main() -> int:
         print(f"door_gate: image {a.image}, Agent Zero {describe.stdout.strip() or 'unknown'}, "
               f"plugin {version}, container {name}", flush=True)
         if not record("the throwaway Agent Zero answers", wait_ready(base)):
+            return 1
+        if not record("the door found Agent Zero's Python (it imports flask, socketio and aiohttp)",
+                      pick_python(name), f"{PY} (tried {', '.join(PYTHONS)})"):
             return 1
         run_checks(base, name, user, password, zip_bytes, os.path.basename(a.zip), version)
     finally:

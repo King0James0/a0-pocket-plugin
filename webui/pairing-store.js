@@ -74,7 +74,8 @@ export const store = createStore('a0pocketPair', {
   },
   phoneLine(p) {
     const seen = p.last_seen ? new Date(p.last_seen * 1000).toLocaleString() : 'never';
-    return `App ${p.app_version || '?'} · contract ${p.contract || '?'} · last seen ${seen} · ${p.calls_24h} calls, ${p.errors_24h} errors in the last day`;
+    const now = p.sockets ? ` · connected now (${p.sockets})` : '';
+    return `App ${p.app_version || '?'} · contract ${p.contract || '?'} · last seen ${seen}${now} · ${p.calls_24h} calls, ${p.errors_24h} errors in the last day`;
   },
   async remove(p) {
     if (!confirm(`Remove ${p.name} (${p.id})? That phone can no longer reach this Agent Zero.`)) return;

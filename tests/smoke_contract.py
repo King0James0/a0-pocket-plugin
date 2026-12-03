@@ -44,8 +44,9 @@ def check_handshake(fails):
             fails.append(f"{bad!r}: not 400 contract_invalid: {r}")
 
 
-def route_files():
-    """The phone routes (api/v1). The pairing page's handler (api/admin) is not in the contract."""
+def route_files(sockets=None):
+    """The phone routes (api/v1). The pairing page's handler (api/admin) is not in the contract.
+    A socket handler (a WsHandler, not an HTTP route) goes to `sockets` instead."""
     out = {}
     v1 = os.path.join(ROOT, "api", "v1")
     for base, _dirs, files in os.walk(v1):
@@ -56,6 +57,10 @@ def route_files():
             rel = os.path.relpath(path, v1).replace(os.sep, "/")[:-3]
             with open(path, encoding="utf-8") as fh:
                 text = fh.read()
+            if re.search(r"^class \w+\(WsHandler\)", text, re.M):
+                if sockets is not None:
+                    sockets.append(rel)
+                continue
             m = re.search(r"def get_methods\(cls\)[^\n]*\n\s*return \[([^\]]*)\]", text)
             methods = sorted(re.findall(r"\"([A-Z]+)\"", m.group(1))) if m else ["POST"]
             out[rel] = methods
@@ -71,7 +76,12 @@ def check_contract_file(fails):
     documented = {}
     for methods, name in re.findall(r"^### `([A-Z, ]+) ([a-z0-9_/]+)`", text, re.M):
         documented[name] = sorted(x.strip() for x in methods.split(","))
-    files = route_files()
+    sockets = []
+    files = route_files(sockets)
+    socket_section = re.search(r"^### The live socket.*?(?=^### |\Z)", text, re.M | re.S)
+    for name in sockets:
+        if not socket_section or f"plugins/a0_pocket/v1/{name}" not in socket_section.group(0):
+            fails.append(f"socket file {name}: no '### The live socket' section naming plugins/a0_pocket/v1/{name}")
     for name, methods in files.items():
         if name not in documented:
             fails.append(f"route file {name} has no heading in CONTRACT.md")
@@ -80,7 +90,7 @@ def check_contract_file(fails):
     for name in documented:
         if name not in files:
             fails.append(f"CONTRACT.md documents {name}, but no route file exists")
-    return len(files)
+    return len(files) + len(sockets)
 
 
 def main():

@@ -7,7 +7,7 @@ handler class must never be the one it picks here.
 
 from helpers.api import ApiHandler, Request, Response
 
-from usr.plugins.a0_pocket.helpers import auth
+from usr.plugins.a0_pocket.helpers import auth, live
 from usr.plugins.a0_pocket.helpers.setup import PLUGIN_NAME
 
 OFF = ("The A0 Pocket plugin is turned off in Agent Zero. Turn it on in the Plugins list to pair "
@@ -33,13 +33,16 @@ class Pairing(ApiHandler):
                 return {"ok": False, "error": OFF}
             action = input.get("action", "status")
             if action == "status":
-                return {"ok": True, "login_set": _login_set(), "phones": len(auth.list_devices())}
+                return {"ok": True, "login_set": _login_set(), "phones": len(auth.list_devices()),
+                        "sockets": sum(live.counts().values())}
             if action == "make_code":
                 code, expires_at = auth.make_code()
                 return {"ok": True, "code": code, "expires_at": expires_at,
                         "ttl_s": auth.CODE_TTL_S}
             if action == "list":
-                return {"ok": True, "phones": auth.list_devices()}
+                online = live.counts()
+                return {"ok": True, "phones": [{**p, "sockets": online.get(p["id"], 0)}
+                                               for p in auth.list_devices()]}
             if action == "remove":
                 if not auth.remove_device(str(input.get("device_id", ""))):
                     return {"ok": False, "error": "No paired phone has this ID."}

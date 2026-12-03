@@ -213,3 +213,9 @@ def remove_all() -> int:
         n = con.execute("DELETE FROM devices").rowcount
         con.execute("DELETE FROM calls")
     return n
+
+
+def device_exists(device_id: str) -> bool:
+    """The live socket's re-check: a removed phone's stream ends within 5 s."""
+    with store.connect() as con:
+        return con.execute("SELECT 1 FROM devices WHERE id=?", (str(device_id),)).fetchone() is not None

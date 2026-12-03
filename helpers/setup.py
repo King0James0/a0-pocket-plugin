@@ -1,4 +1,4 @@
-"""Plugin setup helpers (run in the Agent Zero framework runtime, /opt/venv-a0).
+"""Plugin setup helpers (run in the Agent Zero framework runtime).
 
 Every entry point is best-effort: log and return rather than raise, so a setup failure can never
 block Agent Zero's startup.

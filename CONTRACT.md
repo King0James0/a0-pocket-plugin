@@ -82,7 +82,7 @@ Codes every route can answer:
 | 401 | `key_invalid` | the key is wrong, removed or never paired; `error.device_id` names the ID it claimed |
 | 405 | `method_not_allowed` | the route does not take this HTTP method |
 | 409 | `contract_mismatch` | the header's MAJOR differs from the server's |
-| 413 | `body_too_large` | the body is over the route's limit (64 KB; `pair` 4 KB) |
+| 413 | `body_too_large` | the body is over the route's limit (64 KB; `pair` 4 KB; `attachment_upload` 25 MB) |
 | 429 | `too_many_attempts` | too many wrong keys or codes; wait `error.retry_after` seconds |
 | 500 | `server_error` | the server failed; its own log has the details |
 | 503 | `plugin_disabled` | the plugin is turned off in Agent Zero |
@@ -133,3 +133,135 @@ a device ID in the body is ignored.
 ```json
 {"ok": true, "device_id": "ph-3fa9c1d2e4b5a697"}
 ```
+
+### Chats: the rules for every chat route
+
+- The phone sees every **user** chat of Agent Zero (the web UI's list), also chats made in the web UI.
+  It never sees a scheduled-task or background chat; such an ID answers `404` `chat_not_found`.
+  It also never sees a chat whose ID is not one plain name (letters, digits, `_`, `-`, at most 64):
+  Agent Zero's own IDs always are, but its `chat_create` accepts any string, and a chat ID becomes a
+  folder name on the server. Such an ID answers `404` `chat_not_found` on every route.
+- **A read never creates a chat.** Only `chat_create` and a `chat_send` with no `context_id` make one.
+  Any other route, and the socket's `subscribe`, answers `404` `chat_not_found` for an unknown ID.
+- A message's text comes from Agent Zero's chat log. Agent Zero cuts a reply over 250,000 characters
+  and any other item over 15,000 characters in the middle; the phone shows the text as Agent Zero
+  keeps it.
+- The reply to a send comes over the socket, not in the send's answer.
+
+More codes of the chat routes:
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `bad_request` | a field is missing or has the wrong type |
+| 400 | `bad_attachment` | a `chat_send` attachment name is not a file of this chat |
+| 403 | `path_forbidden` | a name is outside the chat's attachment folder |
+| 404 | `chat_not_found` | no user chat has this `context_id` (a read never creates one) |
+| 404 | `not_found` | the attachment name is not (or no longer) in the chat's folder |
+| 409 | `model_not_configured` | Agent Zero has no chat model set; the message was not sent |
+| 411 | `length_required` | an upload without a `Content-Length` (chunked or empty) |
+
+### `GET chats_list`
+
+Keyed. `{"ok": true, "chats": [Chat, ...]}`, newest first. A `Chat`:
+
+```json
+{"id": "Ab3dE5gH", "name": "", "created_at": "...", "last_message": "...", "running": false,
+ "paused": false, "log_guid": "...", "log_version": 12, "made_by_phone": true}
+```
+
+### `POST chat_create`
+
+Keyed. In: `{}`. Out: `{"ok": true, "chat": Chat}`.
+
+### `POST chat_delete`
+
+Keyed. In: `{"context_id": "..."}`. Out: `{"ok": true, "context_id": "..."}`. It stops the chat, removes it,
+its scheduled tasks and its attachments. Any paired phone may delete any listed chat.
+
+### `GET chat_history`
+
+Keyed. In: `?context_id=...&limit=50&before_no=` (`limit` 1-200; `before_no` for older pages).
+
+```json
+{"ok": true, "context_id": "...", "messages": [Message, ...], "log_guid": "...", "log_version": 31,
+ "running": false, "paused": false}
+```
+
+A `Message`: `{"no": 4, "id": "...", "role": "user" | "assistant", "content": "...", "timestamp": 1764790000.5,
+"final": true, "attachments": ["3fa9c1d2e4b5_photo.jpg"]}` (`timestamp` in seconds). Pass `log_guid` and
+`log_version` to the socket's `subscribe` so nothing is lost or doubled between the history and the live events.
+
+### `POST chat_send`
+
+Keyed. In: `{"context_id": "..." (optional), "text": "...", "attachments": ["<name from attachment_upload>"]}`.
+Out: `{"ok": true, "context_id": "...", "message_id": "...", "intervened": false, "created": false}`.
+
+- Attachments need a `context_id` (an upload needs a chat): with attachments and no `context_id`
+  the send is `400` `bad_request` and no chat is made.
+- No `context_id`: a new chat is made (`created: true`). If the send is then refused with `409`
+  `model_not_configured`, that new chat is removed again, so a refused send leaves no empty chat.
+- A send to a chat that is running joins the running turn (`intervened: true`), as in Agent Zero's web UI.
+  The app keeps its own queue and sends when the chat is idle if it wants a new turn.
+- A send unpauses a paused chat.
+- Errors: `400` `bad_request`, `400` `bad_attachment`, `404` `chat_not_found`, `409` `model_not_configured`.
+
+### `POST chat_intervene`
+
+Keyed. As `chat_send`, but `context_id` is required and no chat is made.
+
+### `POST chat_pause`
+
+Keyed. In: `{"context_id": "...", "paused": true | false}`. Out: `{"ok": true, "context_id": "...", "paused": true}`.
+
+### `POST chat_stop`
+
+Keyed. In: `{"context_id": "..."}`. Out: `{"ok": true, "context_id": "...", "stopped": true}` (`stopped` is
+false when nothing was running). Agent Zero adds the line "Agent process stopped." to the chat.
+
+### `POST attachment_upload`
+
+Keyed. In: `?context_id=...&filename=photo.jpg`; the body is the file's bytes
+(`Content-Type: application/octet-stream`) with a `Content-Length`, at most 25 MB. Out:
+`{"ok": true, "context_id": "...", "name": "3fa9c1d2e4b5_photo.jpg", "size": 12345, "sha256": "..."}`.
+Send `name` in `chat_send`'s `attachments`. Over 25 MB: `413` `body_too_large`. No `Content-Length`
+(a chunked body) or an empty file: `411` `length_required`. A body that ends before its
+`Content-Length`: `400` `bad_request` (if the phone still listens). A refused upload keeps nothing.
+
+### `GET attachment_get`
+
+Keyed. In: `?context_id=...&name=...`. Out: the file. Images, audio, video, PDF and plain text come with
+their type; anything else (also HTML and SVG) as `application/octet-stream`, always with
+`X-Content-Type-Options: nosniff`. A name outside the chat's folder: `403` `path_forbidden`. A missing
+file: `404` `not_found`.
+
+### The live socket (`/ws`)
+
+Connect Socket.IO to `<server>/ws` (namespace `/ws`) with `auth = {"handlers": ["plugins/a0_pocket/v1/ws"]}`
+and an `Origin` header equal to the address the phone dialled. Then, within 10 seconds:
+
+1. `hello` `{"key": "<device_id>.<key>", "contract": "1.0"}` -> ack data `{"ok": true, "device_id": "...", "contract": "1.0"}`.
+2. `subscribe` `{"context_id": "...", "log_guid": "...", "from_version": 31}` -> `{"ok": true, "context_id": "..."}`.
+   Without `from_version` the socket sends only what happens from now on. One subscription per
+   socket; a new `subscribe` replaces it. `unsubscribe` `{}` ends it.
+
+A socket with no valid key gets **no event** and is closed: no `hello` in 10 s, a wrong or removed key,
+a wrong contract MAJOR, the plugin turned off, or a 4th socket of one phone (at most 3). The app calls
+`GET session` to learn why. A removed phone's subscribed socket closes within 5 seconds, and it can
+start no new subscription. Unknown event names are ignored.
+
+The server sends one event name, `a0pocket`; its envelope's `data` is one of:
+
+| `type` | Fields | When |
+|---|---|---|
+| `delta` | `context_id, message_id, no, replace, text` | the reply grows: `text` is the new part; `replace: true` means "this is the whole text so far" |
+| `message` | `context_id` + a `Message` | a user message, or a reply that is final |
+| `activity` | `context_id, no, kind, heading` | the agent uses a tool (`kind`: tool, code_exe, browser, mcp, subagent) |
+| `state` | `context_id, running, paused, log_guid, log_version` | running or paused changed |
+| `reset` | `context_id, log_guid` | the chat was reset: drop what you have and read the history again |
+| `chat_gone` | `context_id` | the chat was deleted; the subscription ends |
+
+The events of one reply arrive in order. A `message` with a `no` the app already holds replaces
+that message. After a new `subscribe`, one late event of the old chat can still arrive: the app
+drops every event whose `context_id` is not the chat it subscribed to last. The app may send
+`subscribe` right after `hello`, without waiting for the hello's answer. A phone may also receive Agent Zero's own events on the
+shared namespace; it ignores every event name but `a0pocket`.

@@ -1,4 +1,4 @@
-"""Framework runtime hooks (run in /opt/venv-a0), called by the plugin installer/uninstaller."""
+"""Framework runtime hooks (run in the Agent Zero framework runtime), called by the plugin installer/uninstaller."""
 
 
 def install():

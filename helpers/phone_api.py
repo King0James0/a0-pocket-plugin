@@ -58,6 +58,14 @@ def error_response(status: int, code: str, message: str, **extra) -> Response:
     return json_response({"ok": False, "error": {"code": code, "message": message, **extra}}, status)
 
 
+class Refusal(Exception):
+    """Raised by a route or a helper; the base handler answers it with error_response."""
+
+    def __init__(self, status: int, code: str, message: str, **extra):
+        super().__init__(message)
+        self.status, self.code, self.message, self.extra = status, code, message, extra
+
+
 def _log_error(text: str) -> None:
     try:
         from helpers.print_style import PrintStyle
@@ -78,6 +86,7 @@ class PhoneHandler(ApiHandler):
     discovery = False
     requires_key = True
     max_body = MAX_BODY
+    streams_body = False      # True: the route reads request.stream itself, with its own cap
     device: dict | None = None
 
     @classmethod
@@ -141,7 +150,7 @@ class PhoneHandler(ApiHandler):
             )
         # Read at most max_body + 1 bytes ourselves: a chunked body has no Content-Length, and
         # Flask's own `request.data` would read up to its own (very large) limit.
-        raw = request.stream.read(self.max_body + 1) if request.method != "GET" else b""
+        raw = b"" if request.method == "GET" or self.streams_body else request.stream.read(self.max_body + 1)
         if (request.content_length or 0) > self.max_body or len(raw) > self.max_body:
             return error_response(
                 413, "body_too_large",
@@ -176,7 +185,10 @@ class PhoneHandler(ApiHandler):
         else:
             input_data = request.args.to_dict()
 
-        output = await self.process(input_data, request)
+        try:
+            output = await self.process(input_data, request)
+        except Refusal as r:
+            return error_response(r.status, r.code, r.message, **r.extra)
         if isinstance(output, Response):
             return output
         return json_response(output)
