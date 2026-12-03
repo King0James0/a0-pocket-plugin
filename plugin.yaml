@@ -1,0 +1,9 @@
+name: a0_pocket
+title: A0 Pocket
+description: The server side of A0 Pocket, an unofficial native phone client for Agent Zero. Pair a phone with a one-time code, then chat, run tasks and read results from it over HTTPS.
+version: 0.1.0
+settings_sections:
+  - external
+per_project_config: false
+per_agent_config: false
+always_enabled: false

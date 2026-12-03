@@ -1,0 +1,44 @@
+<html>
+<head>
+  <title>A0 Pocket</title>
+  <!-- Schema and logic live in config-store.js, so no JS string sits inside an HTML attribute.
+       Rendered with Agent Zero's own Settings classes so the panel matches the rest of Settings. -->
+  <script type="module">
+    import { store } from "/plugins/a0_pocket/webui/config-store.js";
+  </script>
+  <style>
+    .pcfg-field.safety .field-title::after { content: " \26A0"; color: var(--color-warning, #e0a800); }
+  </style>
+</head>
+<body>
+  <!-- Inside ANY Alpine attribute use ONLY single quotes for JS strings: a raw double quote ends the
+       HTML attribute and silently blanks the whole panel. -->
+  <template x-if="$store.a0pocketCfg">
+    <div x-data x-init="$store.a0pocketCfg.init()">
+      <template x-if="config">
+        <div>
+          <template x-for="sec in $store.a0pocketCfg.sections" :key="sec.title">
+            <div>
+              <div class="section-title" x-text="sec.title"></div>
+              <div class="section-description" x-show="sec.desc" x-text="sec.desc"></div>
+              <template x-for="f in sec.fields" :key="f.k">
+                <div class="field pcfg-field" :class="{ safety: f.safety }">
+                  <div class="field-label">
+                    <div class="field-title" x-text="f.lbl"></div>
+                    <div class="field-description" x-show="f.h" x-text="f.h"></div>
+                  </div>
+                  <div class="field-control">
+                    <template x-if="f.t === 'bool'">
+                      <label class="toggle"><input type="checkbox" x-model="config[f.k]" /><span class="toggler"></span></label>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </template>
+</body>
+</html>

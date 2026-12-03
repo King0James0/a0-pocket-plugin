@@ -1,0 +1,6 @@
+# A0 Pocket plugin defaults.
+#
+# The paired phones, their key hashes, the what-is-new list and uploaded files live OUTSIDE the
+# plugin folder (usr/a0_pocket/), so an update (uninstall, then install) keeps every phone paired.
+# Turn this on only if removing the plugin should also remove that data.
+delete_data_on_uninstall: false
