@@ -606,6 +606,9 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
     chat_checks(base, name, web, keys, sys.modules[__name__])
     from stage4_checks import stage4_checks
     stage4_checks(base, name, web, keys, sys.modules[__name__])
+    # Plan P6: one PASS/FAIL line per route of CONTRACT.md, each route checked alone.
+    from route_lines import route_lines
+    route_lines(base, name, web, sys.modules[__name__])
 
     # Pre-flight probe 14: a WebSocket with a wrong Origin is refused; CONTROL the right one connects.
     probe = in_container(name, PY, "-", stdin=WS_PROBE)

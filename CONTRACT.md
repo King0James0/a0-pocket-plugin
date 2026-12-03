@@ -39,7 +39,7 @@ login) makes a one-time code. A code works ONE time and ends after 10 minutes. T
 text (`ABCD-EFGH`) and, for an `https://` address, as a QR code that holds this JSON:
 
 ```json
-{"a0pocket": 1, "url": "https://host:port", "code": "ABCD-EFGH"}
+{"a0pocket": 1, "url": "https://agent-zero.example:8443", "code": "ABCD-EFGH"}
 ```
 
 - `a0pocket` is the QR format version; an app refuses another number.

@@ -9,9 +9,11 @@ generic patterns run, and the sweep says so.
   python tests/opsec_sweep.py                 # the tracked files of this repo
   python tests/opsec_sweep.py --history       # every commit's diff AND message
   python tests/opsec_sweep.py --dir <folder>  # any folder (used by the planted control)
+  python tests/opsec_sweep.py --staged [--message FILE]  # what `git commit` would record, BEFORE it runs
   add --generic-only to run with no terms file (CI); without it a missing terms file is exit 2
 
 Exit 0 = clean, 1 = a hit (each one printed as file:line: what matched), 2 = the sweep could not run.
+A file that is not UTF-8 text is exit 2 with its name: the sweep cannot read it, so it cannot pass it.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ def _private_ip(text: str) -> str | None:
             ip = ipaddress.ip_address(m.group(1))
         except ValueError:
             continue
-        if ip.is_loopback or ip.is_unspecified:
+        if ip.is_loopback or ip.is_unspecified or ip.packed[0] == 0:   # 0.x.y.z: a version such as 0.9.8.2
             continue
         if ip.is_private or ip in CGNAT or ip.is_link_local:
             return m.group(1)
@@ -71,12 +73,19 @@ def scan_text(label: str, text: str, terms: list[str]) -> list[str]:
     return hits
 
 
-def _read(path: str) -> str | None:
+def _utf8(label: str, data: bytes) -> str:
+    """A file the sweep cannot read as UTF-8 text stops the sweep (exit 2, pick B). A skipped file is a
+    file nobody checked, and a binary file can carry a name or an address too."""
     try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
-    except (UnicodeDecodeError, OSError):
-        return None
+        return data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{label} is not UTF-8 text (byte {e.start}): the sweep cannot read it, "
+                         "so it cannot pass it") from None
+
+
+def _read(label: str, path: str) -> str:
+    with open(path, "rb") as f:
+        return _utf8(label, f.read())
 
 
 def _git(*args: str) -> str:
@@ -89,9 +98,7 @@ def _git(*args: str) -> str:
 def sweep_files(paths: list[tuple[str, str]], terms: list[str]) -> list[str]:
     hits = []
     for label, path in paths:
-        text = _read(path)
-        if text is not None:
-            hits += scan_text(label, text, terms)
+        hits += scan_text(label, _read(label, path), terms)
     return hits
 
 
@@ -109,6 +116,26 @@ def dir_files(folder: str) -> list[tuple[str, str]]:
             p = os.path.join(base, f)
             out.append((os.path.relpath(p, folder), p))
     return out
+
+
+def sweep_staged(terms: list[str], message_file: str | None) -> tuple[list[str], int]:
+    """Every staged blob (as git will store it), the message, and the author and committer git would
+    record. Nothing staged = the sweep cannot run: a commit of nothing proves nothing."""
+    names = [n for n in _git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split("\0") if n]
+    if not names:
+        raise ValueError("nothing is staged")
+    hits = []
+    for n in names:
+        hits += scan_text(f"{n} [name]", n, terms)
+        blob = subprocess.run(["git", "-C", ROOT, "show", f":{n}"], capture_output=True, check=True,
+                              timeout=120).stdout
+        hits += scan_text(f"{n} (staged)", _utf8(f"{n} (staged)", blob), terms)
+    if message_file:
+        with open(message_file, encoding="utf-8") as f:
+            hits += scan_text("commit message", f.read(), terms)
+    for ident in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):     # what git will write, env overrides too
+        hits += scan_text(ident, _git("var", ident), terms)
+    return hits, len(names)
 
 
 def sweep_history(terms: list[str]) -> list[str]:
@@ -131,6 +158,10 @@ def main(argv: list[str]) -> int:
         if "--history" in argv:
             hits = sweep_history(terms)
             scope = "history"
+        elif "--staged" in argv:
+            message = argv[argv.index("--message") + 1] if "--message" in argv else None
+            hits, n = sweep_staged(terms, message)
+            scope = f"staged, {n} files, author and committer" + (", the message" if message else "")
         elif "--dir" in argv:
             folder = argv[argv.index("--dir") + 1]
             paths = dir_files(folder)

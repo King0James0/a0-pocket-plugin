@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PARTS = ["smoke_contract.py", "smoke_opsec_sweep.py", "smoke_build_zip.py", "opsec_sweep.py"]
+PARTS = ["smoke_contract.py", "smoke_opsec_sweep.py", "smoke_build_zip.py", "smoke_release_gate.py", "opsec_sweep.py"]
 
 
 def main():
