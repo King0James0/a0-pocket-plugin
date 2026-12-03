@@ -69,7 +69,11 @@ in the v3 branch read on 2026-12-03.
   than Agent Zero offers today).
 - **Checked, not a gap: a stale `streaming_agent` after a cancel.** The loop drain lets `finally` blocks
   run (measured, 200/200), and `agent.py:559` clears `streaming_agent` first thing in its `finally`.
-- **Door: the plugin page shows a script error on Agent Zero v3 only.** When the A0 Pocket page opens
+- **BUILT 2026-12-03, commit c5fad9d.** Found: the error is Agent Zero v3's own. v3 throws it on the
+  FIRST modal of every browser session, whatever page it shows (its own pages too); this page opened
+  after another modal has no error. The page check now opens the Plugins list first (the user's own
+  path) and counts only the errors after this page opens: v3 and 2.16 PASS 191/191.
+  **Door: the plugin page shows a script error on Agent Zero v3 only.** When the A0 Pocket page opens
   from the Plugins list on v3, the browser reports `RangeError: Maximum call stack size exceeded` in
   `/vendor/alpine/alpine.min.js`. Every other page record passes on v3 (the fields, the https
   sentence, the QR payload, the QR drawn on screen, the login warning). The same page on 2.16 has no
