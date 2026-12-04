@@ -52,6 +52,11 @@ def seen(req):
 
 def reply_for(req):
     text = TEXT * 3 if mode() == "long" else TEXT          # "long": over 300 characters (the preview cap)
+    if mode() == "md":                                      # "md": the reply is md.txt in DIR, as it is (a markdown look check)
+        try:
+            text = open(os.path.join(DIR, "md.txt"), encoding="utf-8").read()
+        except OSError:
+            pass
     if mode() == "sub":
         sent = seen(req)
         if "DOOR-SUB-DONE" in sent:                         # the top agent, after the sub-agent's answer
