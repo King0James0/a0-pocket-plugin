@@ -71,7 +71,7 @@ class Fix:
         dev = key.split(".")[0]
         for i in range(n):
             self.door.sql(self.name, "INSERT INTO inbox(device_id, kind, context_id, title, preview, source_key, created_at) "
-                                     "VALUES(?, 'reply', 'rl', 'rl', 'rl', ?, ?)", dev, f"rl:{secrets.token_hex(4)}", time.time())
+                                     "VALUES(?, 'alert', 'rl', 'rl', 'rl', ?, ?)", dev, f"rl:{secrets.token_hex(4)}", time.time())
         return [r[0] for r in json.loads(self.door.sql(self.name, "SELECT id FROM inbox WHERE device_id=?", dev) or "[]")]
 
 

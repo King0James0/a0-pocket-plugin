@@ -1,5 +1,5 @@
-"""A0 Pocket: the END of a top-agent monologue with a result -> one what-is-new row per phone.
-A scheduled run (marked by the start hook) -> `task_result`; a reply in a listed chat -> `reply`.
+"""A0 Pocket: the END of a scheduled run's top-agent monologue with a result -> one `task_result`
+row per phone. A chat reply makes no row (plugin 0.2.0; James, 2026-12-04: only real alerts).
 
 Core's own `_20_update_scheduler_task.py` sits in this folder; `_80_` runs after it. This fires
 BEFORE the scheduler writes the task's new state, so the row holds the result this hook saw (plan
@@ -21,16 +21,13 @@ class A0PocketReplyEnd(Extension):
             result = data.get("result")
             if data.get("exception") is not None or not isinstance(result, str):
                 return
-            from usr.plugins.a0_pocket.helpers import chats, inbox
+            from usr.plugins.a0_pocket.helpers import inbox
 
             ctx = agent.context
             run_key = ctx.get_data(inbox.RUN_KEY)
             if run_key:
                 ctx.set_data(inbox.RUN_KEY, None)
                 await asyncio.to_thread(inbox.run_ended, run_key, result)
-            elif chats.is_listed(ctx):
-                await asyncio.to_thread(inbox.reply_ended, ctx.id, ctx.name or "", ctx.log.guid,
-                                        len(ctx.log.logs) - 1, result)
         except Exception as e:
             from helpers.print_style import PrintStyle
             PrintStyle.error(f"[a0_pocket] reply-end hook: {type(e).__name__}: {e}")

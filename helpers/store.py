@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from usr.plugins.a0_pocket.helpers import setup
 
 DB_NAME = "pocket.db"
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"   # 2 (plugin 0.2.0): inbox.level; reply rows are no longer made
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS inbox(
   source_key TEXT NOT NULL,
   created_at REAL NOT NULL,
   read_at REAL,
+  level TEXT,
   UNIQUE(device_id, source_key));
 CREATE INDEX IF NOT EXISTS inbox_device ON inbox(device_id, id);
 CREATE TABLE IF NOT EXISTS runs(
@@ -62,6 +63,21 @@ CREATE TABLE IF NOT EXISTS runs(
   started_at REAL NOT NULL,
   ended INTEGER NOT NULL);
 """
+
+
+def _upgrade(con) -> None:
+    """A data file made by plugin 0.1.x (schema 1) gets the inbox `level` column, and its `reply` rows
+    go: plugin 0.2.0 shows only real alerts and task results (James, 2026-12-04). Two calls at once
+    may both try; the second ALTER's "duplicate column" is the only error it forgives."""
+    if con.execute("SELECT v FROM meta WHERE k='schema_version'").fetchone()[0] != "1":
+        return
+    try:
+        con.execute("ALTER TABLE inbox ADD COLUMN level TEXT")
+    except sqlite3.OperationalError as e:
+        if "duplicate column" not in str(e):
+            raise
+    con.execute("DELETE FROM inbox WHERE kind='reply'")
+    con.execute("UPDATE meta SET v=? WHERE k='schema_version'", (SCHEMA_VERSION,))
 
 
 def db_path() -> str:
@@ -81,6 +97,7 @@ def connect(write: bool = False):
         con.execute("PRAGMA journal_mode = WAL")
         con.executescript(SCHEMA)
         con.execute("INSERT OR IGNORE INTO meta(k, v) VALUES('schema_version', ?)", (SCHEMA_VERSION,))
+        _upgrade(con)
         if write:
             con.execute("BEGIN IMMEDIATE")
             try:

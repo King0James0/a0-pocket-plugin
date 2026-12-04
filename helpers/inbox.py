@@ -3,10 +3,14 @@
 One row PER PHONE, written at the moment the event happens (fan-out). So every read, mark and delete
 is `WHERE device_id = ?` with the caller's own ID and nothing else.
 
-Where rows come from (two plugin extension points, no Agent Zero file is changed):
+Where rows come from (plugin extension points, no Agent Zero file is changed):
 - `_functions/agent/Agent/monologue/start`: a SCHEDULED run starts -> one open row in `runs`.
-- `_functions/agent/Agent/monologue/end`: the top agent's monologue ends with a result ->
-  a scheduled run: `task_result` (and the run is closed); a listed chat: `reply`.
+- `_functions/agent/Agent/monologue/end`: a scheduled run's monologue ends with a result ->
+  `task_result` (and the run is closed). A chat reply makes NO row (James, 2026-12-04: "only actual
+  Notis").
+- `sync_alerts`: Agent Zero's own bell (its NotificationManager, in memory) -> one `alert` row per
+  item, progress bars left out. It runs from the `job_loop` extension (every 60 s), from every phone
+  socket's watch (every RECHECK_S) and before the list and the count are read.
 A cancelled run raises CancelledError, which skips the end point; an error sets `exception`. Both
 leave the run open, and `resolve_runs` turns an open run whose task no longer runs into one
 `task_no_result` row the next time the list, the count or the tasks are read (plan P4).
@@ -29,16 +33,21 @@ TITLE = 80
 KEEP = 500                        # newest rows kept per phone
 RUN_DAYS = 7                      # closed runs kept this long (they only stop doubles)
 NO_RESULT = "The run ended with no result."
+ALERT_LEVELS = ("info", "success", "warning", "error")   # Agent Zero's bell types but "progress"
+ALERT_TITLES = {"info": "Info", "success": "Done", "warning": "Warning", "error": "Error"}
+MARK_KEY = "alert_mark"           # meta: the time of the newest bell item already copied
+
+_mark: float | None = None        # a cache of MARK_KEY only: a module reload just reads it again
 
 
-def _fanout(con, kind: str, context_id: str, task_uuid: str | None, title: str, preview: str,
-            source_key: str, now: float) -> None:
+def _fanout(con, kind: str, context_id: str | None, task_uuid: str | None, title: str, preview: str,
+            source_key: str, now: float, level: str | None = None) -> None:
     devices = [r["id"] for r in con.execute("SELECT id FROM devices")]
     for d in devices:
         con.execute(
             "INSERT OR IGNORE INTO inbox(device_id, kind, context_id, task_uuid, title, preview, "
-            "source_key, created_at) VALUES(?,?,?,?,?,?,?,?)",
-            (d, kind, context_id, task_uuid, title[:TITLE], preview[:PREVIEW], source_key, now))
+            "source_key, created_at, level) VALUES(?,?,?,?,?,?,?,?,?)",
+            (d, kind, context_id, task_uuid, title[:TITLE], preview[:PREVIEW], source_key, now, level))
         con.execute("DELETE FROM inbox WHERE device_id=? AND id NOT IN "
                     "(SELECT id FROM inbox WHERE device_id=? ORDER BY id DESC LIMIT ?)", (d, d, KEEP))
 
@@ -61,10 +70,43 @@ def run_ended(run_key: str, result: str) -> None:
         con.execute("UPDATE runs SET ended=1 WHERE run_key=?", (run_key,))
 
 
-def reply_ended(context_id: str, name: str, log_guid: str, last_no: int, result: str) -> None:
+def _bell_after(mark: float, now: float) -> list:
+    """Agent Zero's bell items stamped after `mark`, oldest first. Each send (also a re-send under
+    the same id) gets a new time, so it is new here; marking an item read does not."""
+    from agent import AgentContext
+
+    window = int(max(0.0, now - mark)) + 2
+    items = AgentContext.get_notification_manager().get_recent_notifications(seconds=window)
+    return sorted((n for n in items if n.timestamp.timestamp() > mark), key=lambda n: n.timestamp)
+
+
+def sync_alerts() -> int:
+    """Copy Agent Zero's new bell items into every phone's list. Returns how many items were copied.
+    The FIRST call ever only sets the mark: what the bell held before the plugin came is not news."""
+    global _mark
+    now = time.time()
+    if _mark is not None and not _bell_after(_mark, now):
+        return 0                                              # the usual case: no database call at all
+    added = 0
     with store.connect(write=True) as con:
-        _fanout(con, "reply", context_id, None, name or "Chat", result,
-                f"reply:{context_id}:{log_guid}:{last_no}", time.time())
+        row = con.execute("SELECT v FROM meta WHERE k=?", (MARK_KEY,)).fetchone()
+        if row is None:
+            con.execute("INSERT INTO meta(k, v) VALUES(?, ?)", (MARK_KEY, repr(now)))
+            _mark = now
+            return 0
+        mark = newest = float(row["v"])
+        for n in _bell_after(mark, now):
+            stamp = n.timestamp.timestamp()
+            newest = max(newest, stamp)
+            level = n.type.value
+            if level not in ALERT_LEVELS:
+                continue
+            _fanout(con, "alert", None, None, n.title or ALERT_TITLES[level], n.message or "",
+                    f"alert:{n.id}:{stamp!r}", stamp, level)
+            added += 1
+        con.execute("UPDATE meta SET v=? WHERE k=?", (repr(newest), MARK_KEY))
+    _mark = newest
+    return added
 
 
 def resolve_runs(scheduler) -> int:
@@ -96,13 +138,22 @@ def resolve_runs(scheduler) -> int:
 def _row(r) -> dict:
     return {"id": r["id"], "kind": r["kind"], "context_id": r["context_id"], "task_uuid": r["task_uuid"],
             "title": r["title"], "preview": r["preview"], "created_at": r["created_at"],
-            "read": r["read_at"] is not None}
+            "read": r["read_at"] is not None, "level": r["level"]}
 
 
 def unread(device_id: str) -> int:
     with store.connect() as con:
         return con.execute("SELECT COUNT(*) FROM inbox WHERE device_id=? AND read_at IS NULL",
                            (device_id,)).fetchone()[0]
+
+
+def state(device_id: str) -> tuple[int, int]:
+    """(unread rows, the newest row's id or 0) of one phone: the socket's `inbox` event fires when
+    this changes."""
+    with store.connect() as con:
+        r = con.execute("SELECT COALESCE(SUM(read_at IS NULL), 0), COALESCE(MAX(id), 0) "
+                        "FROM inbox WHERE device_id=?", (device_id,)).fetchone()
+    return r[0], r[1]
 
 
 def page(device_id: str, before_id: int | None, limit: int) -> list[dict]:

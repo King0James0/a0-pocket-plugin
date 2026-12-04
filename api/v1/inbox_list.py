@@ -14,5 +14,6 @@ class InboxList(phone_api.PhoneHandler):
         raw = input.get("before_id")
         before = None if raw in (None, "") else chats.int_arg(raw, 0, 0, 2 ** 62, "before_id")
         inbox.resolve_runs(await tasks.scheduler())
+        inbox.sync_alerts()
         me = self.device["id"]
         return {"ok": True, "items": inbox.page(me, before, limit), "unread": inbox.unread(me)}

@@ -167,15 +167,16 @@ def inbox_checks(base, name, web, key_d, key_c, dev_d, dev_c, uuid, door) -> Non
     record("inbox: a task run gives exactly ONE task_result row per phone (CONTROL: no task_no_result row)",
            s == 200 and bool(done) and res == (1, 1) and nores == 0, f"{s} done={done} rows={res} no_result={nores}")
 
-    # 2. a chat reply -> exactly one reply row per phone
+    # 2. a chat reply -> NO row (0.2.0: only real alerts and task results; the task run above is the CONTROL)
     s, b = phone(base, "POST", "/chat_send", body={"text": "door inbox reply"}, key=key_d)
     cid = b.get("context_id", "") if isinstance(b, dict) else ""
     idle = _wait(lambda: _chat_idle(door, base, key_d, cid), 60)
-    res = (count(dev_d, "context_id=? AND kind='reply'", cid), count(dev_c, "context_id=? AND kind='reply'", cid))
-    record("inbox: a chat reply gives exactly ONE reply row per phone", s == 200 and bool(idle) and res == (1, 1),
-           f"{s} idle={idle} rows={res}")
+    phone(base, "GET", "/inbox_list", key=key_d)
+    res = (count(dev_d, "context_id=?", cid), count(dev_c, "context_id=?", cid))
+    record("inbox: a chat reply gives NO row on any phone (CONTROL: the task run above gave one task_result each)",
+           s == 200 and bool(idle) and res == (0, 0), f"{s} idle={idle} rows={res}")
 
-    # 3. a sub-agent's end -> no row (the stub's "sub" mode: call_subordinate, then the main reply)
+    # 3. a turn with a sub-agent -> no row either (the stub's "sub" mode: call_subordinate, then the main reply)
     door.stub_set(name, "sub")
     turns0 = len(door.stub_turns(name))
     s, b = phone(base, "POST", "/chat_send", body={"text": "door inbox delegate"}, key=key_d)
@@ -183,9 +184,8 @@ def inbox_checks(base, name, web, key_d, key_c, dev_d, dev_c, uuid, door) -> Non
     idle = _wait(lambda: _chat_idle(door, base, key_d, sub_cid), 90)
     chat_calls = [t for t in door.stub_turns(name)[turns0:] if t.get("stream")]
     rows = _rows(door, name, "SELECT preview FROM inbox WHERE device_id=? AND context_id=?", dev_d, sub_cid)
-    record("inbox: a turn with a sub-agent gives ONE row, the top agent's (CONTROL: the stub served 3 chat calls)",
-           bool(idle) and len(chat_calls) >= 3 and len(rows) == 1 and "after the sub-agent" in rows[0][0],
-           f"idle={idle} calls={len(chat_calls)} rows={rows}")
+    record("inbox: a turn with a sub-agent gives NO row (CONTROL: the stub served 3 chat calls)",
+           bool(idle) and len(chat_calls) >= 3 and rows == [], f"idle={idle} calls={len(chat_calls)} rows={rows}")
     door.stub_set(name, "fast")
 
     # 4. a cancelled run -> one task_no_result row at the next read
@@ -254,9 +254,8 @@ def inbox_checks(base, name, web, key_d, key_c, dev_d, dev_c, uuid, door) -> Non
     s, b = door.pair(base, code, "door phone F")
     key_f = door.full_key(b)
     dev_f = key_f.split(".")[0]
-    s, b = phone(base, "POST", "/chat_send", body={"text": "door inbox for F"}, key=key_d)
-    f_cid = b.get("context_id", "") if isinstance(b, dict) else ""
-    _wait(lambda: _chat_idle(door, base, key_d, f_cid), 60)
+    web.api("/api/notification_create", {"type": "info", "message": "door inbox for F"})   # an alert: one row each
+    phone(base, "GET", "/inbox_unread_count", key=key_d)
     had = count(dev_f, "1=1")
     web.api(door.PAGE, {"action": "remove", "device_id": dev_f})
     record("inbox: a removed phone's rows are deleted with it (CONTROL: it had rows; D keeps its own)",
@@ -315,16 +314,15 @@ def inbox_checks(base, name, web, key_d, key_c, dev_d, dev_c, uuid, door) -> Non
     # 10. at most KEEP (500) rows per phone. Runs LAST: the prune also removes D's older real rows.
     _rows(door, name, "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) "
                       "INSERT INTO inbox(device_id, kind, context_id, task_uuid, title, preview, source_key, created_at) "
-                      "SELECT ?, 'reply', 'door-keep', NULL, 'keep', 'keep', 'door-keep-' || i, 0 FROM n", dev_d)
+                      "SELECT ?, 'alert', 'door-keep', NULL, 'keep', 'keep', 'door-keep-' || i, 0 FROM n", dev_d)
     planted = count(dev_d, "1=1")
-    s, b = phone(base, "POST", "/chat_send", body={"text": "door inbox keep"}, key=key_d)
-    k_cid = b.get("context_id", "") if isinstance(b, dict) else ""
-    _wait(lambda: _chat_idle(door, base, key_d, k_cid), 60)
+    web.api("/api/notification_create", {"type": "info", "message": "door inbox keep"})       # the event: an alert
+    phone(base, "GET", "/inbox_unread_count", key=key_d)
     kept = count(dev_d, "1=1")
-    newest = _rows(door, name, "SELECT context_id FROM inbox WHERE device_id=? ORDER BY id DESC LIMIT 1", dev_d)
+    newest = _rows(door, name, "SELECT preview FROM inbox WHERE device_id=? ORDER BY id DESC LIMIT 1", dev_d)
     _rows(door, name, "DELETE FROM inbox WHERE source_key LIKE 'door-keep-%'")
     record("inbox: a phone keeps at most 500 rows, the newest (CONTROL: it had over 500 before the event)",
-           planted > 500 and kept == 500 and newest == [[k_cid]], f"planted={planted} kept={kept} newest={newest}")
+           planted > 500 and kept == 500 and newest == [["door inbox keep"]], f"planted={planted} kept={kept} newest={newest}")
 
 
 TASKS_FILE = "/a0/usr/scheduler/tasks.json"       # get_abs_path(SCHEDULER_FOLDER = "usr/scheduler", "tasks.json")

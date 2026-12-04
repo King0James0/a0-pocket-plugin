@@ -10,4 +10,5 @@ class InboxUnreadCount(phone_api.PhoneHandler):
 
     async def process(self, input: dict, request) -> dict:
         inbox.resolve_runs(await tasks.scheduler())
+        inbox.sync_alerts()
         return {"ok": True, "unread": inbox.unread(self.device["id"])}

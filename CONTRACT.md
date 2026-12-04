@@ -423,19 +423,30 @@ whether or not the file exists. A missing file inside them: `404 not_found`. Ove
 
 Rows wait here until the phone reads them; each phone has its own rows and never sees another phone's.
 A row is made when:
-- a reply ends in a chat of `chats_list` (`kind: "reply"`), for every phone, also the one that sent it;
+- (1.1) Agent Zero's own bell (the web page's notifications) gets an item that is not a progress bar
+  (`kind: "alert"`; `level` is Agent Zero's type: `info`, `success`, `warning` or `error`; `title` is
+  the item's title, or the level's word when it has none; `preview` its message; `created_at` the time
+  Agent Zero made it). An item sent again (also under the same id) is a new row; reading it in the web
+  page is not. A phone with an open socket gets it within 5 seconds; otherwise it waits at most 60
+  seconds for Agent Zero's job loop. Agent Zero keeps its bell in memory only, so an item made and lost
+  to a restart before either copy never reaches the list. What the bell held before the plugin was
+  first installed is not copied; what it got while the plugin was turned off is copied when it is
+  turned on again, if Agent Zero still holds it;
 - a scheduled run ends with a result (`kind: "task_result"`);
 - a scheduled run ended with no result: stopped, failed or deleted (`kind: "task_no_result"`; `preview`
   is the error text or "The run ended with no result."). It shows the next time a phone reads the list,
   the count or the tasks.
-Nothing is recorded while the plugin is turned off. A phone paired later does not get older rows. Each
+Since plugin 0.2.0 a chat reply makes no row (`kind: "reply"` was 1.0's); the first start of 0.2.0
+removes the `reply` rows 0.1.x made. Apart from the bell's rule above, nothing is recorded while the
+plugin is turned off. A phone paired later does not get older rows. Each
 phone keeps its newest 500 rows.
 A scheduled run counts only in the task's own chat (the start hook compares the task's `context_id`
 with the chat). No door record covers this check: no public Agent Zero 2.16 route builds a task that
 runs in another chat.
 
 A `Row` is one item of `inbox_list`'s `items`. `preview` is at most 300 characters; `created_at` is in
-seconds. A `reply` row has a `context_id` and `"task_uuid": null`; a task row has both.
+seconds. A task row has a `context_id` and a `task_uuid`; an `alert` row has neither (both `null`).
+(1.1) `level` is set on an `alert` row and `null` on every other row.
 
 ### `GET inbox_list`
 Keyed. In: `?limit=50&before_id=` (`limit` 1-100, 50 when left out; `before_id` for older pages).
@@ -445,9 +456,9 @@ Newest first.
 {"ok": true, "items": [
   {"id": 18, "kind": "task_result", "context_id": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43",
    "task_uuid": "9c1f2a4e-7b3d-4e8a-9f60-2d5c8b1a7e43", "title": "Morning news", "preview": "Five lines.",
-   "created_at": 1764831601.2, "read": false},
-  {"id": 17, "kind": "reply", "context_id": "jxClhDed", "task_uuid": null, "title": "What is on today?",
-   "preview": "Two meetings.", "created_at": 1764770290.9, "read": true}],
+   "created_at": 1764831601.2, "read": false, "level": null},
+  {"id": 17, "kind": "alert", "context_id": null, "task_uuid": null, "title": "Disk almost full",
+   "preview": "The data disk is 91% full.", "created_at": 1764770290.9, "read": true, "level": "warning"}],
  "unread": 1}
 ```
 
@@ -551,6 +562,7 @@ is one of:
 | `state` | `context_id, running, paused, log_guid, log_version` | running or paused changed |
 | `reset` | `context_id, log_guid` | the chat was reset: drop what you have and read the history again |
 | `chat_gone` | `context_id` | the chat was deleted; the subscription ends |
+| `inbox` (1.1) | `unread, newest_id` | after the `hello` (subscribed or not): once about 1 second after it, then each time this phone's unread count or newest what-is-new row id changes (checked every 2.5 seconds). It has no `context_id`. `newest_id` is 0 when the list is empty |
 
 One `data` of each type:
 
@@ -581,11 +593,16 @@ One `data` of each type:
 {"type": "chat_gone", "context_id": "jxClhDed"}
 ```
 
+```json
+{"type": "inbox", "unread": 2, "newest_id": 19}
+```
+
 On a subscription, the first `delta` of each message has `replace: true` (the whole text so far, also
 after a replay from `from_version`); later deltas of it add. A replay sends a finished message as one
 `message` event, never as deltas.
 The events of one reply arrive in order. A `message` with a `no` the app already holds replaces
 that message. After a new `subscribe`, one late event of the old chat can still arrive: the app
-drops every event whose `context_id` is not the chat it subscribed to last. The app may send
+drops every chat event whose `context_id` is not the chat it subscribed to last (`inbox` has none and is
+never dropped). The app may send
 `subscribe` right after `hello`, without waiting for the hello's answer. A phone may also receive Agent Zero's own events on the
 shared namespace; it ignores every event name but `a0pocket`.

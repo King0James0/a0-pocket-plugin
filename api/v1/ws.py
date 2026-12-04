@@ -21,13 +21,15 @@ from __future__ import annotations
 import asyncio
 
 from helpers.ws import WsHandler
-from usr.plugins.a0_pocket.helpers import auth, chats, contract, live, phone_api
+from usr.plugins.a0_pocket.helpers import auth, chats, contract, inbox, live, phone_api
 
 EVENT = "a0pocket"
 HELLO_DEADLINE_S = 10
 POLL_S = 0.25
 PAGE = 200            # log updates read per tick at most (bounded work per socket)
-RECHECK_S = 5         # a removed key or a disabled plugin ends the stream within this
+RECHECK_S = 2.5       # a removed key or a disabled plugin ends the stream within this; a new
+                      # what-is-new row reaches the phone within this (the `inbox` event)
+FIRST_S = 1           # the first watch tick (and the first `inbox` event) comes this long after the hello
 TAIL = 64             # chars kept to notice that a streamed text was rewritten, not grown
 
 
@@ -128,23 +130,36 @@ class PhoneWs(WsHandler):
 
     async def _watch(self) -> None:
         """Every RECHECK_S from the hello on, subscribed or not: a removed phone or a disabled
-        plugin closes the socket."""
+        plugin closes the socket; Agent Zero's new bell items are copied, and an `inbox` event goes
+        out when this phone's unread count or newest row changed (the first one right after the
+        hello)."""
+        sent = None
         try:
+            await asyncio.sleep(FIRST_S)              # a socket that closes at once costs no worker thread
             while not self._closed:
-                await asyncio.sleep(RECHECK_S)
-                if self._closed:
-                    return
                 if not phone_api.plugin_enabled():
                     await self._close("plugin_disabled")
                     return
-                if not await asyncio.to_thread(auth.device_exists, self._device["id"]):
-                    await self._close("key_removed")
+                now, exists = await asyncio.to_thread(self._tick, self._device["id"])     # ONE thread call a tick
+                if not exists:                                         # read AFTER the state: a removed
+                    await self._close("key_removed")                   # phone gets no event
                     return
-        except asyncio.CancelledError:
+                if now != sent:
+                    await self._emit({"type": "inbox", "unread": now[0], "newest_id": now[1]})
+                    sent = now
+                await asyncio.sleep(RECHECK_S)
+        except (asyncio.CancelledError, _Gone):
             return
         except Exception as e:
             phone_api._log_error(f"ws watch failed device={self._device_id()}: {type(e).__name__}: {e}")
             await self._close("server_error")
+
+    @staticmethod
+    def _tick(device_id: str) -> tuple[tuple[int, int], bool]:
+        """The watch's blocking part, run in a worker thread: copy the bell, read this phone's state,
+        then check the phone still exists."""
+        inbox.sync_alerts()
+        return inbox.state(device_id), auth.device_exists(device_id)
 
     async def _subscribe(self, data: dict) -> dict | None:
         if not await asyncio.to_thread(auth.device_exists, self._device["id"]):

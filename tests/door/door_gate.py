@@ -636,6 +636,8 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
     chat_checks(base, name, web, keys, sys.modules[__name__])
     from stage4_checks import stage4_checks
     stage4_checks(base, name, web, keys, sys.modules[__name__])
+    from bell_checks import bell_checks
+    bell_checks(base, name, web, keys, sys.modules[__name__])
     # Plan P6: one PASS/FAIL line per route of CONTRACT.md, each route checked alone.
     from route_lines import route_lines
     route_lines(base, name, web, sys.modules[__name__])
@@ -666,6 +668,8 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
            isinstance(body, dict) and body.get("success") is True and status_h == 200,
            f"{str(body)[:100]} health {status_h}")
     record("reinstall: the kept data is still there", path_exists(name, marker))
+    kept = sql(name, "SELECT COUNT(*) FROM inbox WHERE kind='alert'")
+    record("reinstall: the alert rows are still there (the bell's own memory is not)", kept not in ("", "[[0]]"), kept)
     status, body = phone(base, "GET", "/session", key=keys["C"])
     record("reinstall: a phone paired before the uninstall still works with its key",
            status == 200, f"{status}")
