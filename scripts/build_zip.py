@@ -1,10 +1,10 @@
 """Build the installable plugin zip: dist/a0_pocket-v<version>.zip.
 
 The zip holds one top-level folder `a0_pocket/` with forward-slash names (what Agent Zero's Plugin
-Installer expects), and only the shipped files: no tests, tools, git data or caches. After writing
+Installer expects), and only the shipped files: no tests, scripts, git data or caches. After writing
 it, the script reads plugin.yaml back from INSIDE the zip and checks its name and version.
 
-  python tools/build_zip.py [--out <folder>] [--generic-only]
+  python scripts/build_zip.py [--out <folder>] [--generic-only]
 
 The zip is refused when any file inside it fails the opsec sweep or still holds a red-drill marker.
 `--out` writes a test zip somewhere other than dist/ (dist/ holds release artifacts only).

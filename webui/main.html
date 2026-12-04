@@ -14,7 +14,9 @@
   </style>
 </head>
 <body>
-<div class="a0p" x-data="{ destroy() { $store.a0pocketPair.unmount(); } }" x-init="$store.a0pocketPair.mount()">
+<div x-data>
+<template x-if="$store.a0pocketPair">
+<div class="a0p" x-create="$store.a0pocketPair.mount()" x-destroy="$store.a0pocketPair.unmount()">
 
   <div class="a0p-warn" id="a0pocket-no-login" x-show="$store.a0pocketPair.loaded && !$store.a0pocketPair.loginSet">
     Agent Zero has no login set, so anybody who can open this web page can pair a phone.
@@ -60,6 +62,8 @@
     </template>
     <button type="button" class="button cancel" x-show="$store.a0pocketPair.phones.length > 1" :disabled="$store.a0pocketPair.busy" @click="$store.a0pocketPair.removeAll()">Remove all phones</button>
   </section>
+</div>
+</template>
 </div>
 </body>
 </html>

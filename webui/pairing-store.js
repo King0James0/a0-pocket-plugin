@@ -1,5 +1,6 @@
 import { createStore } from '/js/AlpineStore.js';
 import { callJsonApi } from '/js/api.js';
+import { toastFrontendError } from '/components/notifications/notification-store.js';
 
 const API = '/plugins/a0_pocket/admin/pairing';
 
@@ -12,7 +13,7 @@ export const store = createStore('a0pocketPair', {
     if (!r?.ok) throw new Error(r?.error || 'A0 Pocket could not finish this action.');
     return r;
   },
-  toast(message, type = 'error') { globalThis.justToast?.(message, type, 5000, 'a0-pocket'); },
+  toast(message) { toastFrontendError(message, 'A0 Pocket', 8, 'a0-pocket'); },
 
   async mount() {
     this.mounted = true;

@@ -12,6 +12,8 @@ If this plugin is useful to you, you can support the developer.
 
 ## What it does
 
+This plugin is not the `mobile_apps` plugin. That plugin offers downloads of a different phone app. This plugin offers no app download: it is the server side of the A0 Pocket Android app.
+
 - Answers the A0 Pocket app on its own routes under `/api/plugins/a0_pocket/v1/`. The routes, their inputs and their answers are in [CONTRACT.md](CONTRACT.md).
 - Tells an app that is too old or too new for it, in one plain sentence that says what to update.
 

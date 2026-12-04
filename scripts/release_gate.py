@@ -1,8 +1,8 @@
 """release_gate — plan P6: the release gate. ONE command, run on a machine with Docker:
 
-  python tools/release_gate.py [--port 50090] [--memory 4g] [--image IMAGE ...] [--generic-only]
+  python scripts/release_gate.py [--port 50090] [--memory 4g] [--image IMAGE ...] [--generic-only]
 
-1. Builds the zip (tools/build_zip.py) from the committed version in plugin.yaml.
+1. Builds the zip (scripts/build_zip.py) from the committed version in plugin.yaml.
 2. For each image, ONE AT A TIME (one throwaway container at a time): runs tests/door/door_gate.py,
    which starts a throwaway Agent Zero, installs the zip, runs every check and the per-route lines
    (tests/door/route_lines.py), and removes the container.
@@ -49,11 +49,11 @@ def main() -> int:
     ap.add_argument("--memory", default="4g")
     ap.add_argument("--image", action="append", help="run only these images (default: SUPPORTED + latest)")
     ap.add_argument("--generic-only", action="store_true",
-                    help="build the zip with no private terms file (passed to tools/build_zip.py)")
+                    help="build the zip with no private terms file (passed to scripts/build_zip.py)")
     args = ap.parse_args()
 
     v = version()
-    built = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build_zip.py")]
+    built = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_zip.py")]
                            + (["--generic-only"] if args.generic_only else []), timeout=300)
     zip_path = os.path.join(ROOT, "dist", f"a0_pocket-v{v}.zip")
     if built.returncode != 0 or not v or not os.path.isfile(zip_path):

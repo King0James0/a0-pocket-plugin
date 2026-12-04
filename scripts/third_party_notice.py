@@ -1,6 +1,6 @@
 """Write THIRD_PARTY_NOTICES.md for the plugin zip, from what the shipped files import.
-  python tools/third_party_notice.py
-The zip ships only this repo's own files (tools/build_zip.py `entries()`), so it bundles no third-party code.
+  python scripts/third_party_notice.py
+The zip ships only this repo's own files (scripts/build_zip.py `entries()`), so it bundles no third-party code.
 At run time the plugin imports some packages that Agent Zero installs; the notice names them and their licences.
 It FAILS (exit 1) when a shipped file imports a module that is not the standard library, this plugin, Agent
 Zero's own code or a package listed in PROVIDED below, or when a web file loads a script from anywhere but
@@ -48,7 +48,7 @@ def main() -> int:
                     problems.append(f"{arc}: imports `{mod}`, which has no notice line (PROVIDED)")
         elif arc.endswith((".js", ".html")):
             for src in ANY_SCRIPT.findall(open(path, encoding="utf-8").read()):
-                if not src.startswith(("/js/", "/plugins/a0_pocket/")):
+                if not src.startswith(("/js/", "/components/", "/plugins/a0_pocket/")):   # Agent Zero's own web paths
                     problems.append(f"{arc}: loads `{src}` from outside Agent Zero and this plugin")
     for p in problems:
         print(f"FAIL {p}")
@@ -61,7 +61,7 @@ def main() -> int:
            "| Package | Licence |", "|---|---|"]
     out += [f"| {PROVIDED[m][0]} | {PROVIDED[m][1]} |" for m in sorted(used)]
     out += ["", "Its web page uses Agent Zero's own scripts only.", "",
-            "Made by `python tools/third_party_notice.py` from the imports of the files the zip ships."]
+            "Made by `python scripts/third_party_notice.py` from the imports of the files the zip ships."]
     with open(os.path.join(ROOT, "THIRD_PARTY_NOTICES.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out) + "\n")
     print(f"PASS THIRD_PARTY_NOTICES.md: no bundled third-party code; {len(used)} packages from Agent Zero")

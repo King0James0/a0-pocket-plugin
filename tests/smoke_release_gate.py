@@ -1,7 +1,7 @@
 """smoke_release_gate — the release gate runs the versions README.md promises, and reads its lines.
 
 Checks: (1) README.md's "Agent Zero X.Y or newer" line names exactly the version in
-tools/release_gate.py SUPPORTED (a promise the gate does not test is a promise nobody keeps).
+scripts/release_gate.py SUPPORTED (a promise the gate does not test is a promise nobody keeps).
 (2) The gate's route-line pattern reads a door_gate PASS and FAIL route line, and CONTROL does not
 take a non-route line for one.
 
@@ -12,7 +12,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import release_gate  # noqa: E402
 
 LINE = release_gate.ROUTE_LINE

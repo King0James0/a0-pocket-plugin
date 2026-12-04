@@ -13,4 +13,4 @@ The plugin runs inside Agent Zero (MIT License, https://github.com/agent0ai/agen
 
 Its web page uses Agent Zero's own scripts only.
 
-Made by `python tools/third_party_notice.py` from the imports of the files the zip ships.
+Made by `python scripts/third_party_notice.py` from the imports of the files the zip ships.

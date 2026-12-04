@@ -26,7 +26,7 @@ below carries its WHY, because a step without a reason gets skipped.
 ## The door gate (the plugin at its real door)
 
 ```
-python tools/build_zip.py
+python scripts/build_zip.py
 python3 tests/door/door_gate.py --zip dist/a0_pocket-v<version>.zip --image agent0ai/agent-zero:latest --port 50090
 ```
 
@@ -42,13 +42,13 @@ a fresh Agent Zero does with the zip a user downloads. Never point it at an Agen
 ## Release steps
 
 - Bump `plugin.yaml` `version`. Why: the zip name, the tag and the health answer all read it.
-- Write the third-party notice and commit it: `python tools/third_party_notice.py`. It reads the imports of
+- Write the third-party notice and commit it: `python scripts/third_party_notice.py`. It reads the imports of
   every file the zip ships, writes `THIRD_PARTY_NOTICES.md`, and fails when a shipped file imports a package
   that has no notice line, or a web file loads a script from outside Agent Zero. Why: the zip bundles no
   third-party code today; a new dependency must not ship without its notice.
-- Build the zip AFTER the last commit (`python tools/build_zip.py`). Why: a commit after the build
+- Build the zip AFTER the last commit (`python scripts/build_zip.py`). Why: a commit after the build
   means the zip is not the tagged code.
-- Run `tests/run_all.py`, then THE RELEASE GATE: `python tools/release_gate.py` on a machine with
+- Run `tests/run_all.py`, then THE RELEASE GATE: `python scripts/release_gate.py` on a machine with
   Docker. It builds the zip and runs the door gate once per image: every Agent Zero version README.md
   names as supported (`SUPPORTED` in the script; `smoke_release_gate.py` keeps the two equal) and
   `agent0ai/agent-zero:latest`, one throwaway container at a time. Two tags with the same digest
@@ -58,7 +58,7 @@ a fresh Agent Zero does with the zip a user downloads. Never point it at an Agen
   plugin breaks when Agent Zero changes inside, and nothing else would say so before a phone does.
 - The release gate's red drill, once per release round: break one handler on purpose (for example
   `ctx.paused = paused` -> `ctx.paused = False` in `api/v1/chat_pause.py`), run
-  `python tools/release_gate.py --image agent0ai/agent-zero:v2.16`, and check that `route: POST chat_pause`
+  `python scripts/release_gate.py --image agent0ai/agent-zero:v2.16`, and check that `route: POST chat_pause`
   is the ONLY red route line; then revert. Why: a gate that has never gone red proves nothing.
 - Run `python tests/opsec_sweep.py --history` with the private terms file before the FIRST push and
   every push after. Why: a value that reaches a public remote cannot be taken back.
