@@ -475,7 +475,7 @@ def socket_auth_checks(base, name, web, cid, hello1, hello2, door) -> None:
     record("ws: a wrong key and a wrong contract MAJOR -> disconnected within 2 s, ZERO events",
            all(quick(x) and types(x) == [] and ack(x, "hello") is None for x in (bad, major)),
            f"bad={bad.get('acks')} {bad.get('disconnected_at')} major={major.get('disconnected_at')}")
-    # Within 2 s of SENDING the event: the 10 s hello deadline would close it later anyway (J13).
+    # Within 2 s of SENDING the event: the 10 s hello deadline would close it later anyway.
     sent_early = next((a["t0"] for a in early.get("acks", []) if a["event"] == "subscribe"), None)
     gone_early = early.get("disconnected_at")
     record("ws: an event before hello -> disconnected within 2 s of it, ZERO events",

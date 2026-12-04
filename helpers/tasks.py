@@ -46,7 +46,7 @@ def run_alive(s, task_uuid: str) -> bool | None:
     """Is a run of this task live in THIS Agent Zero? None when this Agent Zero does not show it.
     The scheduler registers a run before it sets RUNNING and unregisters it after its last state write
     (task_scheduler.py _run_task), so RUNNING with no registered run is a run that ended without its IDLE
-    write: a chat reset cancels that write about half the time (J34a, measured on Agent Zero 2.16's defer.py)."""
+    write: a chat reset cancels that write about half the time (measured on Agent Zero 2.16's defer.py)."""
     lock = getattr(s, "_running_tasks_lock", None)
     runs = getattr(s, "_running_deferred_tasks", None)
     if lock is None or not isinstance(runs, dict):

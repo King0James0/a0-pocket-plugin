@@ -1,5 +1,5 @@
-"""Stage 4 door checks (plan P2b + P4): tasks, the per-key time zone, files_get (HR11), the what-is-new
-list (HR11) and the run hooks. Called from door_gate.run_checks after chat_checks, with the door_gate
+"""Stage 4 door checks (plan P2b + P4): tasks, the per-key time zone, files_get, the what-is-new
+list and the run hooks. Called from door_gate.run_checks after chat_checks, with the door_gate
 module as `door` (it runs as __main__). Needs the stub model ON (chat_checks leaves it on) and phones D, C.
 Every refusal has a CONTROL that is served.
 """
@@ -213,13 +213,13 @@ def inbox_checks(base, name, web, key_d, key_c, dev_d, dev_c, uuid, door) -> Non
            f"{str(b_unread)[:120]} no_result={nores} result={res} runs={runs} inbox={kinds}")
     door.stub_set(name, "fast")
 
-    # 4c. the end state a chat reset leaves about half the time (J34a): the run is gone, tasks.json says RUNNING
+    # 4c. the end state a chat reset leaves about half the time: the run is gone, tasks.json says RUNNING
     stuck_run(base, name, web, key_d, key_c, dev_d, dev_c, uuid, door, count)
 
     # 4d. deleting ONE running task leaves another running task alone
     delete_one_of_two(base, name, key_d, dev_d, dev_c, uuid, door, count)
 
-    # 5. HR11: each phone sees and changes only its own rows
+    # 5. each phone sees and changes only its own rows
     s, mine = phone(base, "GET", "/inbox_list?limit=100", key=key_d)
     d_ids = {r[0] for r in _rows(door, name, "SELECT id FROM inbox WHERE device_id=?", dev_d)}
     c_ids = [r[0] for r in _rows(door, name, "SELECT id FROM inbox WHERE device_id=?", dev_c)]
@@ -378,7 +378,7 @@ def delete_one_of_two(base, name, key_d, dev_d, dev_c, uuid, door, count) -> Non
 
 def stuck_run(base, name, web, key_d, key_c, dev_d, dev_c, uuid, door, count) -> None:
     """A run that is gone while tasks.json still says RUNNING (a chat reset cancels the scheduler's shielded
-    IDLE write about half the time: J34a, measured on 2.16's defer.py) gives ONE task_no_result row per phone,
+    IDLE write about half the time, measured on 2.16's defer.py) gives ONE task_no_result row per phone,
     and the task is idle and runs again. A door fixture writes that end state, so the record does not depend
     on the race. CONTROL: the file said running just before the phone's read."""
     record, phone, err_code = door.record, door.phone, door.err_code
@@ -408,7 +408,7 @@ def stuck_run(base, name, web, key_d, key_c, dev_d, dev_c, uuid, door, count) ->
            f"this run's no_result rows={after} ended={ended} runs={runs} inbox={kinds} run_again={s_again} {err_code(b_again)}")
 
 
-# ---- files (HR11) ----------------------------------------------------------------------------
+# ---- files ----------------------------------------------------------------------------
 
 def files_checks(base, name, web, key, door) -> None:
     record, phone, err_code = door.record, door.phone, door.err_code

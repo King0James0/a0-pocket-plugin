@@ -1,9 +1,9 @@
 """The what-is-new list (plan P4, DA10): rows that wait for the phone's next open.
 
 One row PER PHONE, written at the moment the event happens (fan-out). So every read, mark and delete
-is `WHERE device_id = ?` with the caller's own ID and nothing else (HR11).
+is `WHERE device_id = ?` with the caller's own ID and nothing else.
 
-Where rows come from (two plugin extension points, no Agent Zero file is changed, house rule 14):
+Where rows come from (two plugin extension points, no Agent Zero file is changed):
 - `_functions/agent/Agent/monologue/start`: a SCHEDULED run starts -> one open row in `runs`.
 - `_functions/agent/Agent/monologue/end`: the top agent's monologue ends with a result ->
   a scheduled run: `task_result` (and the run is closed); a listed chat: `reply`.

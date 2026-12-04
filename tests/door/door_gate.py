@@ -483,7 +483,7 @@ def ensure_browser(name: str) -> str:
 
 
 def page_checks(name: str, user: str, password: str) -> None:
-    """The pairing page in a real, freshly started browser (house rule 20: checked before any
+    """The pairing page in a real, freshly started browser (checked before any
     hand-over)."""
     missing = ensure_browser(name)
     record("page (browser): a browser is in the throwaway (Agent Zero's own, or Debian's chromium "
@@ -647,7 +647,7 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
     else:
         record("ws: the Origin probe ran", False, (probe.stdout + probe.stderr)[-200:])
 
-    # P1 + house rule 20: uninstall keeps the user's data by default; reinstall keeps working.
+    # P1: uninstall keeps the user's data by default; reinstall keeps working.
     marker = f"{DATA_DIR}/door-gate-marker.txt"
     in_container(name, "sh", "-c", f"echo kept > {marker}")
     status, body = web.api("/api/plugins", {"action": "delete_plugin", "plugin_name": PLUGIN})

@@ -1,4 +1,4 @@
-"""The folders the phone may download from (plan P2b, HR11). Read from Agent Zero on EVERY call,
+"""The folders the phone may download from (plan P2b). Read from Agent Zero on EVERY call,
 never fixed text: the work folder setting, the projects folder, and this plugin's attachment folder.
 
 Inside/outside is decided on the RESOLVED path (realpath: symlinks followed, `..` removed) BEFORE
