@@ -10,13 +10,16 @@ below carries its WHY, because a step without a reason gets skipped.
   with the code, and no personal value may enter a public repo. The maintainer runs the sweep with
   `A0POCKET_SWEEP_TERMS=<a private terms file>` so it also checks the maintainer's own host and
   user names; the file itself never enters the repo. `smoke_opsec_sweep.py` is the sweep's planted
-  control: it plants a personal value of each kind and fails if the sweep misses one. Why: a sweep
-  that finds nothing proves nothing until it is shown to catch a plant.
+  control: it plants a personal value of each kind, in text and inside binary files (a PNG text chunk,
+  a ZIP member), and fails if the sweep misses one. Why: a sweep that finds nothing proves nothing until
+  it is shown to catch a plant. `opsec_sweep.py` and `smoke_opsec_sweep.py` are byte-equal to the
+  app repo's `tools/` copies; change both repos together.
 - Before each `git commit`: `python tests/opsec_sweep.py --staged --message <the message file>`. It
   reads what the commit will record: every staged blob, the message, and the author and committer
   git will write. Why: the tracked-file sweep reads the working files, and a commit records the
-  staged ones, its message and an identity. A file that is not UTF-8 text stops the sweep (exit 2):
-  a file it cannot read is a file nobody checked.
+  staged ones, its message and an identity. A binary file is read, never skipped: its raw bytes, its
+  UTF-16 text, a PNG's text chunks and every member of a ZIP (two levels deep). Why: a skipped file is
+  a file nobody checked. A file it still cannot read (a broken ZIP) stops the sweep (exit 2).
 - A commit that changes a route, the base handler, setup or hooks ALSO runs the door gate (below).
   Why: a unit test can pass while the route a phone calls is broken.
 

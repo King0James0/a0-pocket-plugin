@@ -54,11 +54,12 @@ def shipped_problems(zip_path: str) -> list[str]:
     marker = "RED " + "DRILL"
     with zipfile.ZipFile(zip_path) as z:
         for n in z.namelist():
+            data = z.read(n)
             try:
-                text = z.read(n).decode("utf-8")
-            except UnicodeDecodeError:
-                continue
-            problems += opsec_sweep.scan_text(n, text, terms)
+                problems += opsec_sweep.scan_bytes(n, data, terms)[0]     # a binary is read too, never skipped
+            except opsec_sweep.CannotRun as e:
+                problems.append(f"{n}: {e}")
+            text = data.decode("utf-8", errors="replace")
             if marker in text or "if False and " in text:
                 problems.append(f"{n}: a red-drill marker is left in a shipped file")
     return problems
