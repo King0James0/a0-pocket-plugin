@@ -39,6 +39,10 @@ a fresh Agent Zero does with the zip a user downloads. Never point it at an Agen
 ## Release steps
 
 - Bump `plugin.yaml` `version`. Why: the zip name, the tag and the health answer all read it.
+- Write the third-party notice and commit it: `python tools/third_party_notice.py`. It reads the imports of
+  every file the zip ships, writes `THIRD_PARTY_NOTICES.md`, and fails when a shipped file imports a package
+  that has no notice line, or a web file loads a script from outside Agent Zero. Why: the zip bundles no
+  third-party code today; a new dependency must not ship without its notice.
 - Build the zip AFTER the last commit (`python tools/build_zip.py`). Why: a commit after the build
   means the zip is not the tagged code.
 - Run `tests/run_all.py`, then THE RELEASE GATE: `python tools/release_gate.py` on a machine with
