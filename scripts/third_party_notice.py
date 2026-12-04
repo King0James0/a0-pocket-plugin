@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_zip import ROOT, entries  # noqa: E402
 
-AGENT_ZERO = {"agent", "api", "helpers", "initialize", "python", "usr"}
+AGENT_ZERO = {"agent", "api", "helpers", "initialize", "plugins", "python", "usr"}   # plugins: its built-ins (1.1 menu)
 PROVIDED = {                      # module: (package, licence as its PyPI page states), installed by Agent Zero
     "crontab": ("crontab", "GNU LGPL v2.1"),
     "flask": ("Flask", "BSD License"),
