@@ -24,6 +24,7 @@ of the end hook and `resolve_runs` comes first.
 from __future__ import annotations
 
 import time
+from html.parser import HTMLParser
 
 from usr.plugins.a0_pocket.helpers import phone_api, store
 
@@ -70,6 +71,41 @@ def run_ended(run_key: str, result: str) -> None:
         con.execute("UPDATE runs SET ended=1 WHERE run_key=?", (run_key,))
 
 
+class _Text(HTMLParser):
+    WEB_ONLY = {"button", "script", "style"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.WEB_ONLY:
+            self.skip += 1
+        self.parts.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in self.WEB_ONLY and self.skip:
+            self.skip -= 1
+        self.parts.append(" ")
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.parts.append(data)
+
+
+def plain(text: str) -> str:
+    """Agent Zero's web page draws a bell item as HTML; a phone shows text. A tag goes and its words
+    stay; a button, script or style works only in the web page, so it goes whole (MEASURED 2026-12-04:
+    the "page reload recommended" item carried a Reload button's HTML to the phone)."""
+    if "<" not in text and "&" not in text:
+        return text
+    p = _Text()
+    p.feed(text)
+    p.close()
+    return " ".join("".join(p.parts).split())
+
+
 def _bell_after(mark: float, now: float) -> list:
     """Agent Zero's bell items stamped after `mark`, oldest first. Each send (also a re-send under
     the same id) gets a new time, so it is new here; marking an item read does not."""
@@ -101,7 +137,7 @@ def sync_alerts() -> int:
             level = n.type.value
             if level not in ALERT_LEVELS:
                 continue
-            _fanout(con, "alert", None, None, n.title or ALERT_TITLES[level], n.message or "",
+            _fanout(con, "alert", None, None, plain(n.title or "") or ALERT_TITLES[level], plain(n.message or ""),
                     f"alert:{n.id}:{stamp!r}", stamp, level)
             added += 1
         con.execute("UPDATE meta SET v=? WHERE k=?", (repr(newest), MARK_KEY))

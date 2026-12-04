@@ -60,6 +60,17 @@ def bell_checks(base: str, name: str, web, keys: dict, door) -> None:
            p_made and i_made and p_rows == [] and len(i_rows) == 1 and i_rows[0][2] == "Info",
            f"progress={p_rows} info={i_rows}")
 
+    # Agent Zero's web page draws an item as HTML; the phone gets its words, never the markup or a web
+    # button (MEASURED on the 0.2.0 rig: "page reload recommended" brought its Reload button's HTML)
+    h_tag = "door html " + secrets.token_hex(4)
+    _bell(web, "warning", f"<b>{h_tag}</b> &amp; more<div><button type=\"button\">Reload page</button></div>",
+          "<i>Door</i> title")
+    phone(base, "GET", "/inbox_unread_count", key=key_d)
+    h_rows = alerts(dev_d, "preview LIKE ?", h_tag + "%")
+    record("bell: an HTML item reaches the phone as plain words, the web-page button left out "
+           "(CONTROL: its words are kept)",
+           [(r[2], r[3]) for r in h_rows] == [("Door title", f"{h_tag} & more")], str(h_rows))
+
     # the same id sent again is a new alert (Agent Zero updates the item in place, with a new time)
     nid = "door-id-" + secrets.token_hex(3)
     _bell(web, "error", "door first send", "Same id", nid)
