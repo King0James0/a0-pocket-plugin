@@ -169,11 +169,15 @@ Keyed. Every listed chat, newest first; each item of `chats` is a `Chat`:
 ```json
 {"ok": true, "chats": [{"id": "jxClhDed", "name": "", "created_at": "2026-12-03T14:58:02.415000+01:00",
  "last_message": "2026-12-03T14:58:40.120000+01:00", "running": false, "paused": false,
- "log_guid": "bfc3a82f-dfbb-4337-bfe2-0e818bd2eacb", "log_version": 29, "made_by_phone": true}]}
+ "log_guid": "bfc3a82f-dfbb-4337-bfe2-0e818bd2eacb", "log_version": 29, "made_by_phone": true,
+ "pinned": false, "archived": false}]}
 ```
 
 `created_at` and `last_message` are ISO 8601 times with the offset of Agent Zero's time zone; a chat
 with no message yet has the time 0 (1970-01-01). `name` is `""` until Agent Zero names the chat.
+(1.1) `pinned` is Agent Zero's pin (`false` when its `_pin_to_top` is off) and `archived` A0 Pocket's
+own mark (the chat menu, below); only `chats_list` carries them, the other answers with a `Chat` do not.
+The order stays newest first; the app puts pinned chats on top and archived ones in its Archived list.
 
 ### `POST chat_create`
 
@@ -256,6 +260,69 @@ Keyed. In: `{"context_id": "..."}`. `stopped` is false when nothing was running.
 {"ok": true, "context_id": "jxClhDed", "stopped": true}
 ```
  Agent Zero adds the line "Agent process stopped." to the chat.
+
+### The chat menu (1.1): the rules for `chat_info`, `chat_update` and `chat_compact`
+
+- Each change runs through Agent Zero's OWN route for it, in the server's process: rename through the
+  built-in plugin `_chat_naming`, pin through `_pin_to_top`, the agent profile through Agent Zero's
+  `agent_profile_set`, the model preset through `_model_config`, compaction through `_chat_compaction`.
+  So the web page shows the same result, and Agent Zero's rules and sentences apply.
+- Archive is A0 Pocket's own list: an archived chat stays in Agent Zero and in the web page; only the
+  app moves it to its Archived list. Deleting the chat removes the mark.
+- A built-in plugin that is turned off or missing makes its feature unavailable: `chat_info` names it
+  in `unavailable` (feature -> one sentence that names the plugin), and a call that needs it is `409`
+  `feature_unavailable` with that sentence and `error.feature`. The features: `rename`, `pin`,
+  `compact`, `model_preset`, `context` (the gauge).
+- A change Agent Zero refuses is its status (400, 403, 404 or 409) with the code
+  `agent_zero_refused` and Agent Zero's own sentence as the message.
+
+### `GET chat_info`
+
+Keyed. In: `?context_id=...`. Read from Agent Zero at each call, never stored: `tokens` is how much of
+the context window the chat uses now (Agent Zero's own count, as its gauge shows it) and
+`context_window` the chat model's context length in Agent Zero's settings (both `null` when `context`
+is unavailable). `agent_profiles` are the profiles this chat may use (`name` to send, `label` to show).
+`model_preset` is `null` when `model_preset` is unavailable; `effective` is the preset the chat uses,
+`chosen_here` says it was picked for this chat (not the default), `allowed` is Agent Zero's per-chat
+override setting, `names` the presets to pick from.
+
+```json
+{"ok": true, "context_id": "jxClhDed", "name": "Morning plan", "pinned": false, "archived": false,
+ "running": false, "tokens": 18342, "context_window": 128000, "unavailable": {},
+ "agent_profile": "agent0", "agent_profiles": [{"name": "agent0", "label": "Agent 0"},
+ {"name": "researcher", "label": "Researcher"}],
+ "model_preset": {"effective": "Default", "chosen_here": false, "allowed": true, "names": ["Default", "Fast"]}}
+```
+
+### `POST chat_update`
+
+Keyed. In: `{"context_id": "...", ...}` with EXACTLY ONE of `"name": "..."` (1-200 characters),
+`"pinned": true|false`, `"archived": true|false`, `"agent_profile": "<name>"` or
+`"model_preset": "<name>"` (`null` goes back to the default preset). Out: `chat_info`'s answer after
+the change. More or none of them: `400` `bad_request`. Pinning a pinned chat (or unpinning an unpinned
+one) changes nothing and is `200`.
+
+```json
+{"ok": true, "context_id": "jxClhDed", "name": "Morning plan", "pinned": true, "archived": false,
+ "running": false, "tokens": 18342, "context_window": 128000, "unavailable": {},
+ "agent_profile": "agent0", "agent_profiles": [{"name": "agent0", "label": "Agent 0"}],
+ "model_preset": {"effective": "Default", "chosen_here": false, "allowed": true, "names": ["Default"]}}
+```
+
+### `POST chat_compact`
+
+Keyed. In: `{"context_id": "...", "action": "stats"}` for the confirm step, then `"action": "compact"`.
+`stats` answers the numbers Agent Zero's own confirm step shows; `compact` starts Agent Zero's
+compaction (the chat runs while it works; `chat_info.running` and the socket's `state` say when it
+ends) and answers `"started": true`.
+
+```json
+{"ok": true, "stats": {"message_count": 14, "token_count": 18342, "model_name": "Default"}, "started": false}
+```
+
+Refusals: a running chat or a chat with one message is Agent Zero's `agent_zero_refused` (409 or 400);
+under Agent Zero's minimum (1,000 tokens) is `409` `too_small` with Agent Zero's sentence; another
+`action` is `400` `bad_request`.
 
 ### `POST attachment_upload`
 

@@ -153,6 +153,28 @@ def route_lines(base: str, name: str, web, door) -> None:
         s, b = call("POST", "chat_pause", {"context_id": cid, "paused": True})
         return ok(s, b, paused=True)
 
+    # ---- 0.2.0 menu routes (the deep checks are in menu_checks) -----------------------------------
+
+    def chat_info():
+        cid = f.chat()
+        s, b = call("GET", f"chat_info?context_id={cid}")
+        good = s == 200 and isinstance(b, dict) and b.get("context_id") == cid \
+            and isinstance(b.get("context_window"), int) and b["context_window"] > 0
+        return good, f"{s} {str(b)[:120]}"
+
+    def chat_update():
+        cid = f.chat()
+        s, b = call("POST", "chat_update", {"context_id": cid, "archived": True})
+        stored = door.sql(name, "SELECT COUNT(*) FROM archived WHERE context_id=?", cid)
+        return s == 200 and isinstance(b, dict) and b.get("archived") is True and stored == "[[1]]", f"{s} {stored}"
+
+    def chat_compact():
+        cid = f.chat()                     # a new chat: Agent Zero's own compaction refuses with its sentence
+        s, b = call("POST", "chat_compact", {"context_id": cid, "action": "stats"})
+        err = b.get("error", {}) if isinstance(b, dict) else {}
+        return s == 400 and err.get("code") == "agent_zero_refused" and "compact" in err.get("message", ""), \
+            f"{s} {err}"
+
     def chat_stop():
         cid = f.chat()
         s, b = call("POST", "chat_stop", {"context_id": cid})
@@ -280,6 +302,8 @@ def route_lines(base: str, name: str, web, door) -> None:
              ("POST", "chat_delete"): chat_delete, ("GET", "chat_history"): chat_history,
              ("POST", "chat_send"): chat_send, ("POST", "chat_intervene"): chat_intervene,
              ("POST", "chat_pause"): chat_pause, ("POST", "chat_stop"): chat_stop,
+             ("GET", "chat_info"): chat_info, ("POST", "chat_update"): chat_update,
+             ("POST", "chat_compact"): chat_compact,
              ("POST", "attachment_upload"): attachment_upload, ("GET", "attachment_get"): attachment_get,
              ("GET", "tasks_list"): tasks_list, ("GET", "task_get"): task_get, ("POST", "task_create"): task_create,
              ("POST", "task_delete"): task_delete, ("POST", "task_run"): task_run,

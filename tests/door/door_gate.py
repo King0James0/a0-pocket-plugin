@@ -638,6 +638,8 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
     stage4_checks(base, name, web, keys, sys.modules[__name__])
     from bell_checks import bell_checks
     bell_checks(base, name, web, keys, sys.modules[__name__])
+    from menu_checks import menu_checks
+    menu_checks(base, name, web, keys, sys.modules[__name__])
     # Plan P6: one PASS/FAIL line per route of CONTRACT.md, each route checked alone.
     from route_lines import route_lines
     route_lines(base, name, web, sys.modules[__name__])

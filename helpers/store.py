@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS inbox(
   level TEXT,
   UNIQUE(device_id, source_key));
 CREATE INDEX IF NOT EXISTS inbox_device ON inbox(device_id, id);
+CREATE TABLE IF NOT EXISTS archived(context_id TEXT PRIMARY KEY, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS runs(
   run_key TEXT PRIMARY KEY,
   task_uuid TEXT NOT NULL,

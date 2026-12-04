@@ -1,6 +1,6 @@
 import shutil
 
-from usr.plugins.a0_pocket.helpers import chats, phone_api
+from usr.plugins.a0_pocket.helpers import chats, menu, phone_api
 
 
 class ChatDelete(phone_api.PhoneHandler):
@@ -29,5 +29,6 @@ class ChatDelete(phone_api.PhoneHandler):
         for task in scheduler.get_tasks_by_context_id(cid):
             await scheduler.remove_task_by_uuid(task.uuid)
         shutil.rmtree(chats.attach_dir(cid), ignore_errors=True)
+        menu.set_archived(cid, False)                                  # its archive mark goes with it
         mark_dirty_all(reason="a0_pocket.chat_delete")
         return {"ok": True, "context_id": cid}
