@@ -82,7 +82,7 @@ Codes every route can answer:
 | 401 | `key_invalid` | the key is wrong, removed or never paired; `error.device_id` names the ID it claimed |
 | 405 | `method_not_allowed` | the route does not take this HTTP method |
 | 409 | `contract_mismatch` | the header's MAJOR differs from the server's |
-| 413 | `body_too_large` | the body is over the route's limit (64 KB; `pair` 4 KB; `attachment_upload` 25 MB) |
+| 413 | `body_too_large` | the body is over the route's limit (64 KB; `pair` 4 KB; `attachment_upload` 500 MB) |
 | 429 | `too_many_attempts` | too many wrong keys or codes; wait `error.retry_after` seconds |
 | 500 | `server_error` | the server failed; its own log has the details |
 | 503 | `plugin_disabled` | the plugin is turned off in Agent Zero |
@@ -258,14 +258,14 @@ Keyed. In: `{"context_id": "..."}`. `stopped` is false when nothing was running.
 ### `POST attachment_upload`
 
 Keyed. In: `?context_id=...&filename=photo.jpg`; the body is the file's bytes
-(`Content-Type: application/octet-stream`) with a `Content-Length`, at most 25 MB.
+(`Content-Type: application/octet-stream`) with a `Content-Length`, at most 500 MB (since plugin 0.1.1; 25 MB before).
 
 ```json
 {"ok": true, "context_id": "jxClhDed", "name": "3fa9c1d2e4b5_photo.jpg", "size": 12345,
  "sha256": "5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"}
 ```
 
-Send `name` in `chat_send`'s `attachments`. Over 25 MB: `413` `body_too_large`. No `Content-Length`
+Send `name` in `chat_send`'s `attachments`. Over 500 MB: `413` `body_too_large`. No `Content-Length`
 (a chunked body) or an empty file: `411` `length_required`. A body that ends before its
 `Content-Length`: `400` `bad_request` (if the phone still listens). A refused upload keeps nothing.
 
@@ -308,7 +308,7 @@ More codes of the task, file and what-is-new routes:
 | 404 | `task_not_found` | no task of Agent Zero's scheduler has this `task_id` |
 | 409 | `task_busy` | the task is running now |
 | 409 | `task_disabled` | the task is turned off; turn it on first |
-| 413 | `file_too_large` | the file is larger than the most this route sends (100 MB) |
+| 413 | `file_too_large` | the file is larger than the most this route sends (500 MB; 100 MB before plugin 0.1.1) |
 
 ### `GET tasks_list`
 Keyed. Each item of `tasks` is a `Task`.
@@ -414,7 +414,7 @@ What a refusal means for the app:
 Keyed. In: `?path=...` (absolute, or relative to Agent Zero's work folder). Out: the file as a download.
 It serves only files under Agent Zero's work folder, its projects folder and this plugin's attachment
 folder, read from Agent Zero at each call. Outside them (also by `..` or a symlink): `403 path_forbidden`,
-whether or not the file exists. A missing file inside them: `404 not_found`. Over 100 MB: `413 file_too_large`.
+whether or not the file exists. A missing file inside them: `404 not_found`. Over 500 MB: `413 file_too_large`.
 
 ### The what-is-new list
 

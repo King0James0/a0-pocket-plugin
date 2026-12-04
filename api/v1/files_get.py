@@ -2,7 +2,7 @@ import os
 
 from usr.plugins.a0_pocket.helpers import files_roots, phone_api
 
-MAX_BYTES = 100 * 1024 * 1024
+MAX_BYTES = 500 * 1024 * 1024       # James, 2026-12-04: the same as attachment_upload
 
 
 class FilesGet(phone_api.PhoneHandler):
@@ -25,7 +25,7 @@ class FilesGet(phone_api.PhoneHandler):
         try:
             response = stream_file_download(real, download_name=os.path.basename(real), max_bytes=MAX_BYTES)
         except FileLimitExceeded:
-            raise phone_api.Refusal(413, "file_too_large", "The file is larger than 100 MB.")
+            raise phone_api.Refusal(413, "file_too_large", "The file is larger than 500 MB.")
         except (OSError, ValueError):                            # replaced by a symlink or a folder since the check
             raise phone_api.Refusal(403, "path_forbidden", "This file is outside the folders the phone may read.")
         response.headers["X-Content-Type-Options"] = "nosniff"

@@ -1,6 +1,6 @@
 from usr.plugins.a0_pocket.helpers import chats, phone_api
 
-MAX_BYTES = 25 * 1024 * 1024
+MAX_BYTES = 500 * 1024 * 1024       # James, 2026-12-04: a phone video (1080p is about 2.5 MB a second)
 
 
 class AttachmentUpload(phone_api.PhoneHandler):
@@ -33,7 +33,7 @@ class AttachmentUpload(phone_api.PhoneHandler):
         try:
             receipt = write_stream_atomic(request.stream, str(target), max_bytes=MAX_BYTES)
         except FileLimitExceeded:
-            raise chats.BadInput("body_too_large", "The file is larger than 25 MB.", status=413)
+            raise chats.BadInput("body_too_large", "The file is larger than 500 MB.", status=413)
         except BadRequest:
             # Werkzeug's ClientDisconnected: the phone sent less than its Content-Length. The
             # partial file is already gone (write_stream_atomic removes it in its finally).

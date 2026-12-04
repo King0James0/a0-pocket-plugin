@@ -342,9 +342,9 @@ def attachment_checks(base, name, cid, key, door) -> None:
     record("attach: a CHUNKED upload is 411 length_required and leaves no file (CONTROL: the 1 KB one stays)",
            chunked.startswith("411") and "length_required" in chunked and after_chunked == [stored],
            f"{chunked[:100]} files={after_chunked}")
-    big = _big_post(name, door, f"{up}?context_id={cid}&filename=big.bin", key, 26 * 1024 * 1024, chunked=False)
+    big = _big_post(name, door, f"{up}?context_id={cid}&filename=big.bin", key, 501 * 1024 * 1024, chunked=False)
     after_big = door.in_container(name, "ls", "-A", folder).stdout.split()
-    record("attach: a 26 MB upload is 413 body_too_large and leaves no file",
+    record("attach: a 501 MB upload is 413 body_too_large and leaves no file",
            any(line.startswith("413") for line in big.splitlines()) and after_big == [stored],
            f"{big[:100]} files={after_big}")
     def _route_lines(status):                                  # Agent Zero's log: one line per failed call
@@ -359,6 +359,15 @@ def attachment_checks(base, name, cid, key, door) -> None:
            after_short == [stored] and (short.startswith("400") and "bad_request" in short
                                         or short.startswith("no-answer")) and new500 == 0,
            f"{short[:120]} files={after_short} log: +{new400} x400 +{new500} x500")
+
+    size30 = 30 * 1024 * 1024                                   # over the 25 MB of plugin 0.1.0
+    ok30 = _big_post(name, door, f"{up}?context_id={cid}&filename=video30.mp4", key, size30, chunked=False)
+    kept = [f for f in door.in_container(name, "ls", "-A", folder).stdout.split() if f.endswith("_video30.mp4")]
+    on_disk = door.in_container(name, "stat", "-c", "%s", f"{folder}/{kept[0]}").stdout.strip() if kept else ""
+    record("attach: a 30 MB upload (over 0.1.0's 25 MB) is stored whole",
+           ok30.startswith("200") and on_disk == str(size30), f"{ok30[:100]} on_disk={on_disk}")
+    for f in kept:
+        door.in_container(name, "rm", "-f", f"{folder}/{f}")
 
     s, raw = door.Http(base).call("POST", f"{up}?context_id={cid}&filename=page.html", b"<script>x</script>", hdr)
     html = _json(raw).get("name", "")

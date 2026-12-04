@@ -427,14 +427,20 @@ def files_checks(base, name, web, key, door) -> None:
     s2, got2 = get("door4/ok.txt")
     record("files: CONTROL a file in the work folder downloads, by absolute and by relative path, same bytes",
            s == 200 and got == payload.encode() and s2 == 200 and got2 == payload.encode(), f"{s} {s2}")
-    door.in_container(name, "truncate", "-s", str(100 * 1024 * 1024 + 1), f"{work}/door4/big.bin")   # sparse
+    door.in_container(name, "truncate", "-s", str(101 * 1024 * 1024), f"{work}/door4/mid.bin")        # sparse
+    mid, mid_headers = _head(name, door, "/files_get?path=" + urllib.parse.quote(f"{work}/door4/mid.bin", safe=""), key)
+    door.in_container(name, "rm", "-f", f"{work}/door4/mid.bin")
+    record("files: a 101 MB file (over 0.1.0's 100 MB) is served with its full length",
+           mid == 200 and mid_headers.get("content-length") == str(101 * 1024 * 1024),
+           f"{mid} {mid_headers.get('content-length')}")
+    door.in_container(name, "truncate", "-s", str(500 * 1024 * 1024 + 1), f"{work}/door4/big.bin")   # sparse
     s, raw = get(f"{work}/door4/big.bin")
     door.in_container(name, "rm", "-f", f"{work}/door4/big.bin")
     try:
         big_code = json.loads(raw).get("error", {}).get("code", "")
     except ValueError:
         big_code = ""
-    record("files: a file over 100 MB is 413 file_too_large (CONTROL: the small file above was served)",
+    record("files: a file over 500 MB is 413 file_too_large (CONTROL: the small file above was served)",
            s == 413 and big_code == "file_too_large", f"{s} {big_code}")
     status, headers = _head(name, door, "/files_get?path=" + urllib.parse.quote(f"{work}/door4/ok.txt", safe=""), key)
     record("files: a download carries X-Content-Type-Options nosniff (CONTROL: it is 200)",
