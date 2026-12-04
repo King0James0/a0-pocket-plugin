@@ -1,6 +1,6 @@
 # A0 Pocket phone contract
 
-Contract version: 1.0
+Contract version: 1.1
 
 This file is the one description of what the A0 Pocket app may call on the A0 Pocket plugin. The
 plugin and every app (Android now, others later) are tested against it. A change to a route changes
@@ -10,7 +10,9 @@ this file in the same commit.
 
 - The contract version is `MAJOR.MINOR`. A new MINOR only adds (a new route, a new optional field).
   A new MAJOR may remove or change something.
-- The app sends its contract version on every call in the header `X-A0Pocket-Contract: 1.0`.
+- The app sends its contract version on every call in the header `X-A0Pocket-Contract: 1.1`.
+- 1.1 (plugin 0.2.0) adds to 1.0; an app that sends 1.0 keeps working. What 1.1 adds is marked
+  "(1.1)" where it is described.
 - A call whose MAJOR differs from the server's is refused with status `409` and the code
   `contract_mismatch`. The message names both contract versions, the plugin version, and what to
   update (the app or the plugin).
@@ -98,7 +100,7 @@ log that names the device ID (or the ID a wrong key claimed).
 No key. A discovery route: it answers a caller that sends no contract header.
 
 ```json
-{"ok": true, "name": "a0 pocket plugin", "version": "0.1.0", "contract": "1.0"}
+{"ok": true, "name": "a0 pocket plugin", "version": "0.2.0", "contract": "1.1"}
 ```
 
 ### `POST pair`
@@ -110,7 +112,7 @@ to 60 characters).
 
 ```json
 {"ok": true, "device_id": "ph-947d1cb1df1e923c", "key": "<43 characters>",
- "server": {"plugin": "0.1.0", "contract": "1.0"}}
+ "server": {"plugin": "0.2.0", "contract": "1.1"}}
 ```
 
 Errors: `400` `bad_request` (no code or no name), `401` `code_invalid` (wrong, used or older than 10
@@ -121,7 +123,7 @@ minutes: one code for all three), `429` `too_many_attempts`.
 Keyed. Who this phone is, and the server's versions.
 
 ```json
-{"ok": true, "device_id": "ph-947d1cb1df1e923c", "name": "phone A", "plugin": "0.1.0", "contract": "1.0",
+{"ok": true, "device_id": "ph-947d1cb1df1e923c", "name": "phone A", "plugin": "0.2.0", "contract": "1.1",
  "agent_zero": "v2.16"}
 ```
 
@@ -274,7 +276,8 @@ Send `name` in `chat_send`'s `attachments`. Over 500 MB: `413` `body_too_large`.
 Keyed. In: `?context_id=...&name=...`. Out: the file. Images, audio, video, PDF and plain text come with
 their type; anything else (also HTML and SVG) as `application/octet-stream`, always with
 `X-Content-Type-Options: nosniff`. A name outside the chat's folder: `403` `path_forbidden`. A missing
-file: `404` `not_found`.
+file: `404` `not_found`. A `Range: bytes=<first>-<last>` header gets `206` with only those bytes (the app
+reads the start of a video this way for its first frame); without one the whole file comes with `200`.
 
 ### Tasks: the rules for every task route
 
@@ -488,7 +491,7 @@ Keyed. In: `{"ids": [17]}` (1-200) or `{"all": true}`. Another phone's ids delet
 
 Then, within 10 seconds:
 
-1. `hello` `{"key": "<device_id>.<key>", "contract": "1.0"}`, sent WITH an acknowledgement.
+1. `hello` `{"key": "<device_id>.<key>", "contract": "1.1"}`, sent WITH an acknowledgement.
 2. `subscribe` `{"context_id": "...", "log_guid": "...", "from_version": 31}`, with an acknowledgement.
    Without `from_version` the socket sends only what happens from now on. One subscription per
    socket; a new `subscribe` replaces it. `unsubscribe` `{}` ends it (answer `{"ok": true}`).
@@ -499,7 +502,7 @@ object; the plugin's own answer is `results[0].data`:
 ```json
 {"correlationId": "1f0c6a52-9d3e-4b71-8a2c-5e7d9b4f3a10", "results": [
  {"handlerId": "<the plugin's handler>", "ok": true, "correlationId": "1f0c6a52-9d3e-4b71-8a2c-5e7d9b4f3a10",
-  "data": {"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.0"}}]}
+  "data": {"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.1"}}]}
 ```
 
 - `results[0].ok` is Agent Zero's own flag (the handler ran). The plugin's answer is `data`, with its
@@ -515,7 +518,7 @@ object; the plugin's own answer is `results[0].data`:
 The answers, as `results[0].data`:
 
 ```json
-{"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.0"}
+{"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.1"}
 ```
 
 ```json

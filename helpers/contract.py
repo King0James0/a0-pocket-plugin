@@ -4,7 +4,7 @@ version below must match the version line there (tests/smoke_contract.py checks 
 
 from __future__ import annotations
 
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "1.1"
 HEADER = "X-A0Pocket-Contract"
 
 

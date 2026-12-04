@@ -335,6 +335,10 @@ def attachment_checks(base, name, cid, key, door) -> None:
     record("attach: a 1 KB upload answers its name and SHA-256; CONTROL the same bytes come back",
            s == 200 and body.get("size") == 1024 and body.get("sha256") == hashlib.sha256(data).hexdigest()
            and s2 == 200 and got == data, f"{s} {s2} {str(body)[:80]}")
+    s3, piece = door.Http(base).call("GET", door.PREFIX + f"/attachment_get?context_id={cid}&name={stored}", None,
+                                     {door.HEADER: "1.0", door.KEY_HEADER: key, "Range": "bytes=100-199"})
+    record("attach: a Range request is 206 with only those bytes (the app's video still reads parts; CONTROL above: 200 whole)",
+           s3 == 206 and piece == data[100:200], f"{s3} {len(piece or b'')}")
 
     folder = f"{door.DATA_DIR}/attachments/{cid}"
     chunked = _big_post(name, door, f"{up}?context_id={cid}&filename=small.bin", key, 4096, chunked=True)

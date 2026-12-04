@@ -95,7 +95,7 @@ def route_lines(base: str, name: str, web, door) -> None:
 
     def health():
         s, b = door.phone(base, "GET", "/health")
-        good = s == 200 and isinstance(b, dict) and b.get("ok") is True and b.get("contract") == "1.0" \
+        good = s == 200 and isinstance(b, dict) and b.get("ok") is True and b.get("contract") == door.CONTRACT \
             and b.get("name") == "a0 pocket plugin" and bool(b.get("version"))      # CONTRACT "GET health"
         return good, f"{s} {str(b)[:120]}"
 

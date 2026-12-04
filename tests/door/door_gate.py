@@ -37,6 +37,8 @@ from stub_model import stub_first_token_at, stub_set, stub_start, stub_turns
 PLUGIN = "a0_pocket"
 PREFIX = f"/api/plugins/{PLUGIN}/v1"
 HEADER = "X-A0Pocket-Contract"
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from helpers.contract import CONTRACT_VERSION as CONTRACT  # noqa: E402  the server's own version
 KEY_HEADER = "X-A0Pocket-Key"
 DATA_DIR = f"/a0/usr/{PLUGIN}"
 DB = f"{DATA_DIR}/pocket.db"
@@ -342,7 +344,7 @@ def pairing_checks(base: str, name: str, web: Http, user: str, password: str) ->
     status, body = phone(base, "GET", "/session", key=keys["A"])
     record("key: CONTROL the paired key answers its own device ID and the versions",
            status == 200 and isinstance(body, dict) and body.get("device_id") == a_id
-           and body.get("name") == "phone A" and body.get("contract") == "1.0"
+           and body.get("name") == "phone A" and body.get("contract") == CONTRACT
            and str(body.get("agent_zero", "unknown")) not in ("", "unknown"), f"{status} {body}")
     status, body = phone(base, "GET", "/session", key="ph-000000.made-up")
     record("key: a made-up device ID is a 401 key_invalid", status == 401 and err_code(body) == "key_invalid",
@@ -588,17 +590,17 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
 
     # P5: health and the version handshake, as a phone calls them (no cookie, no key).
     status, body = phone(base, "GET", "/health", contract=None)
-    want = {"ok": True, "name": "a0 pocket plugin", "version": version, "contract": "1.0"}
+    want = {"ok": True, "name": "a0 pocket plugin", "version": version, "contract": CONTRACT}
     record("health: no header answers name, version and contract only",
            status == 200 and body == want, f"{status} {body}")
-    for v in ("1.0", "1.9"):
+    for v in ("1.0", "1.9"):          # 1.0 = the 0.1.x app: a newer MINOR plugin still answers it
         status, body = phone(base, "GET", "/health", contract=v)
         record(f"health: CONTROL same MAJOR {v} works", status == 200 and body == want, f"{status}")
     for v, side in (("0.9", "app"), ("2.0", "plugin")):
         status, body = phone(base, "GET", "/health", contract=v)
         msg = body.get("error", {}).get("message", "") if isinstance(body, dict) else ""
         ok = (status == 409 and err_code(body) == "contract_mismatch" and v in msg
-              and "1.0" in msg and version in msg and f"Update the A0 Pocket {side}" in msg)
+              and CONTRACT in msg and version in msg and f"Update the A0 Pocket {side}" in msg)
         record(f"health: MAJOR {v} gets the sentence (update the {side})", ok, f"{status} {msg}")
     status, body = phone(base, "GET", "/health", contract="abc")
     record("health: a malformed header is a 400 contract_invalid",
