@@ -68,6 +68,18 @@ def in_container(name: str, *cmd: str, stdin: str | None = None) -> subprocess.C
                           input=stdin)
 
 
+def key_scan(name: str, secret: str, folder: str = DATA_DIR) -> tuple[bool, str]:
+    """Is [secret] in no file under [folder]? The answer names every file that holds it and every file grep could
+    not read. A file that vanished during the scan (SQLite's journal, 0.2.0 rig: grep rc=2) is named but does not
+    fail; any other read error fails, because that file could hold the secret."""
+    scan = in_container(name, "grep", "-r", "-a", "-F", "-l", secret, folder)
+    holders = [line for line in scan.stdout.splitlines() if line.strip()]
+    errors = [line for line in scan.stderr.splitlines() if line.strip()]
+    unread = [line for line in errors if not line.endswith("No such file or directory")]
+    clean = scan.returncode in (1, 2) and not holders and not unread
+    return clean, f"grep rc={scan.returncode} holders={holders} unreadable={unread} vanished={len(errors) - len(unread)}"
+
+
 def pick_python(name: str) -> bool:
     """Use the first Python in PYTHONS that can import Agent Zero's own web packages (aiohttp: the
     door's async socket client needs it): Agent Zero 2.x
@@ -384,11 +396,11 @@ def pairing_checks(base: str, name: str, web: Http, user: str, password: str) ->
 
     # Only the hash is stored.
     raw_key = keys["C"].split(".", 1)[1] if keys["C"] else "missing"
-    found = in_container(name, "grep", "-r", "-a", "-F", "-q", raw_key, DATA_DIR).returncode
+    clean, scanned = key_scan(name, raw_key)
     stored = sql(name, "SELECT count(*) FROM devices WHERE key_sha256=?",
                  hashlib.sha256(raw_key.encode()).hexdigest())
     record("store: the raw key is nowhere in the data folder; CONTROL its SHA-256 is",
-           found == 1 and stored == "[[1]]", f"grep rc={found} hash rows={stored}")
+           clean and stored == "[[1]]", f"{scanned} hash rows={stored}")
 
     # Two phones, one failing call each: the page and the log name each one.
     d_id = keys["D"].split(".")[0] if keys["D"] else ""
