@@ -52,14 +52,14 @@ in the v3 branch read on 2026-12-03.
   the other task's run into `task_no_result` rows. The plugin's own `task_delete` uses
   `terminate_thread=False`. Bar: door record 4d (`delete_one_of_two`) is green, and is red with
   `terminate_thread=True`.
-- **A0: in development mode the scheduler runs in ANOTHER process, so the heal could mark a live run
+- **BUILT 2026-12-20 in a0-pocket 0.3.0 Stage 3, commit d01b53d (CONTRACT.md names it)** **A0: in development mode the scheduler runs in ANOTHER process, so the heal could mark a live run
   idle (INFERRED, from reading only).** `helpers/job_loop.py:20-28`: when `runtime.is_development()`, the
   dev instance pauses the container's job loop and runs the jobs itself. The running-task registry
   (`TaskScheduler._running_deferred_tasks`, `task_scheduler.py:712-739`) belongs to each process. So in
   the container, a task that the dev process runs reads RUNNING with no registered run, and
   `tasks.run_alive` says False. This is only Agent Zero's own development setup, never a user install.
   Bar: CONTRACT.md or README names it, or the heal is skipped when `runtime.is_development()` is true.
-- **Plugin gap: a run cancelled BEFORE its agent starts gives no row (INFERRED).** The `runs` row is
+- **BUILT 2026-12-20 in a0-pocket 0.3.0 Stage 3, commit d01b53d (CONTRACT.md says it)** **Plugin gap: a run cancelled BEFORE its agent starts gives no row (INFERRED).** The `runs` row is
   written by the monologue START hook (`_80_a0_pocket_run_start.py`), the earliest point a plugin sees a
   scheduled run. A reset or delete that lands between `_run_task` (`task_scheduler.py:1069-1071`) and
   the first `monologue` call (:1014) cancels a run that has no row, so no phone gets a
