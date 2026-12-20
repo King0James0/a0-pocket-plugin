@@ -19,9 +19,10 @@ from usr.plugins.a0_pocket.helpers import phone_api, store
 
 # feature -> the built-in plugin it needs (agent profiles are core, so they are never unavailable)
 NEEDS = {"rename": "_chat_naming", "pin": "_pin_to_top", "compact": "_chat_compaction",
-         "model_preset": "_model_config", "context": "_model_config"}
+         "model_preset": "_model_config", "context": "_model_config", "folders": "_sidebar_folders"}
 WORDS = {"rename": "renaming a chat", "pin": "pinning a chat", "compact": "compacting a chat",
-         "model_preset": "choosing a model preset", "context": "the context gauge"}
+         "model_preset": "choosing a model preset", "context": "the context gauge",
+         "folders": "the project folders"}
 NAME_MAX = 200
 
 

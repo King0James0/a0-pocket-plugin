@@ -72,7 +72,7 @@ def key_scan(name: str, secret: str, folder: str = DATA_DIR) -> tuple[bool, str]
     """Is [secret] in no file under [folder]? The answer names every file that holds it and every file grep could
     not read. A file that vanished during the scan (SQLite's journal, 0.2.0 rig: grep rc=2) is named but does not
     fail; any other read error fails, because that file could hold the secret."""
-    scan = in_container(name, "grep", "-r", "-a", "-F", "-l", secret, folder)
+    scan = in_container(name, "grep", "-r", "-a", "-F", "-l", "-e", secret, folder)   # -e: a key may start with "-"
     holders = [line for line in scan.stdout.splitlines() if line.strip()]
     errors = [line for line in scan.stderr.splitlines() if line.strip()]
     unread = [line for line in errors if not line.endswith("No such file or directory")]
@@ -652,6 +652,8 @@ def run_checks(base: str, name: str, user: str, password: str, zip_bytes: bytes,
     bell_checks(base, name, web, keys, sys.modules[__name__])
     from menu_checks import menu_checks
     menu_checks(base, name, web, keys, sys.modules[__name__])
+    from project_checks import project_checks
+    project_checks(base, name, web, keys, sys.modules[__name__])
     # Plan P6: one PASS/FAIL line per route of CONTRACT.md, each route checked alone.
     from route_lines import route_lines
     route_lines(base, name, web, sys.modules[__name__])

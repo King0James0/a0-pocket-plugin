@@ -175,6 +175,23 @@ def route_lines(base: str, name: str, web, door) -> None:
         return s == 400 and err.get("code") == "agent_zero_refused" and "compact" in err.get("message", ""), \
             f"{s} {err}"
 
+    # ---- 1.2 project routes (the deep checks are in project_checks) ------------------------------
+
+    def projects_list():
+        pname = "rl" + secrets.token_hex(4)
+        web.api("/api/projects", {"action": "create", "project": {"name": pname, "title": pname, "description": "",
+                                                                   "color": "", "instructions": "", "git_url": ""}})
+        s, b = call("GET", "projects_list")
+        names = [p.get("name") for p in b.get("projects", [])] if isinstance(b, dict) else []
+        return s == 200 and pname in names, f"{s} listed={pname in names}"
+
+    def project_create():
+        title = "rl " + secrets.token_hex(4)
+        s, b = call("POST", "project_create", {"title": title})
+        status, body = web.api("/api/projects", {"action": "list"})
+        titles = [p.get("title") for p in (body.get("data") or [])] if isinstance(body, dict) else []
+        return s == 200 and title in titles, f"{s} in_a0={title in titles}"
+
     def chat_stop():
         cid = f.chat()
         s, b = call("POST", "chat_stop", {"context_id": cid})
@@ -304,6 +321,7 @@ def route_lines(base: str, name: str, web, door) -> None:
              ("POST", "chat_pause"): chat_pause, ("POST", "chat_stop"): chat_stop,
              ("GET", "chat_info"): chat_info, ("POST", "chat_update"): chat_update,
              ("POST", "chat_compact"): chat_compact,
+             ("GET", "projects_list"): projects_list, ("POST", "project_create"): project_create,
              ("POST", "attachment_upload"): attachment_upload, ("GET", "attachment_get"): attachment_get,
              ("GET", "tasks_list"): tasks_list, ("GET", "task_get"): task_get, ("POST", "task_create"): task_create,
              ("POST", "task_delete"): task_delete, ("POST", "task_run"): task_run,

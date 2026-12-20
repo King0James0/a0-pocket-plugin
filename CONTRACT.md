@@ -1,6 +1,6 @@
 # A0 Pocket phone contract
 
-Contract version: 1.1
+Contract version: 1.2
 
 This file is the one description of what the A0 Pocket app may call on the A0 Pocket plugin. The
 plugin and every app (Android now, others later) are tested against it. A change to a route changes
@@ -10,9 +10,11 @@ this file in the same commit.
 
 - The contract version is `MAJOR.MINOR`. A new MINOR only adds (a new route, a new optional field).
   A new MAJOR may remove or change something.
-- The app sends its contract version on every call in the header `X-A0Pocket-Contract: 1.1`.
+- The app sends its contract version on every call in the header `X-A0Pocket-Contract: 1.2`.
 - 1.1 (plugin 0.2.0) adds to 1.0; an app that sends 1.0 keeps working. What 1.1 adds is marked
   "(1.1)" where it is described.
+- 1.2 (plugin 0.3.0) adds Agent Zero's projects to 1.1; an app that sends 1.1 or 1.0 keeps working.
+  What 1.2 adds is marked "(1.2)" where it is described.
 - A call whose MAJOR differs from the server's is refused with status `409` and the code
   `contract_mismatch`. The message names both contract versions, the plugin version, and what to
   update (the app or the plugin).
@@ -100,7 +102,7 @@ log that names the device ID (or the ID a wrong key claimed).
 No key. A discovery route: it answers a caller that sends no contract header.
 
 ```json
-{"ok": true, "name": "a0 pocket plugin", "version": "0.2.0", "contract": "1.1"}
+{"ok": true, "name": "a0 pocket plugin", "version": "0.3.0", "contract": "1.2"}
 ```
 
 ### `POST pair`
@@ -112,7 +114,7 @@ to 60 characters).
 
 ```json
 {"ok": true, "device_id": "ph-947d1cb1df1e923c", "key": "<43 characters>",
- "server": {"plugin": "0.2.0", "contract": "1.1"}}
+ "server": {"plugin": "0.3.0", "contract": "1.2"}}
 ```
 
 Errors: `400` `bad_request` (no code or no name), `401` `code_invalid` (wrong, used or older than 10
@@ -123,7 +125,7 @@ minutes: one code for all three), `429` `too_many_attempts`.
 Keyed. Who this phone is, and the server's versions.
 
 ```json
-{"ok": true, "device_id": "ph-947d1cb1df1e923c", "name": "phone A", "plugin": "0.2.0", "contract": "1.1",
+{"ok": true, "device_id": "ph-947d1cb1df1e923c", "name": "phone A", "plugin": "0.3.0", "contract": "1.2",
  "agent_zero": "v2.16"}
 ```
 
@@ -159,6 +161,7 @@ More codes of the chat routes:
 | 403 | `path_forbidden` | a name is outside the chat's attachment folder |
 | 404 | `chat_not_found` | no user chat has this `context_id` (a read never creates one) |
 | 404 | `not_found` | the attachment name is not (or no longer) in the chat's folder |
+| 404 | `project_not_found` | (1.2) no Agent Zero project has this name |
 | 409 | `model_not_configured` | Agent Zero has no chat model set; the message was not sent |
 | 411 | `length_required` | an upload without a `Content-Length` (chunked or empty) |
 
@@ -170,7 +173,7 @@ Keyed. Every listed chat, newest first; each item of `chats` is a `Chat`:
 {"ok": true, "chats": [{"id": "jxClhDed", "name": "", "created_at": "2026-12-03T14:58:02.415000+01:00",
  "last_message": "2026-12-03T14:58:40.120000+01:00", "running": false, "paused": false,
  "log_guid": "bfc3a82f-dfbb-4337-bfe2-0e818bd2eacb", "log_version": 29, "made_by_phone": true,
- "pinned": false, "archived": false}]}
+ "pinned": false, "archived": false, "project": {"name": "garden", "title": "Garden", "color": "#06d6a0"}}]}
 ```
 
 `created_at` and `last_message` are ISO 8601 times with the offset of Agent Zero's time zone; a chat
@@ -178,10 +181,15 @@ with no message yet has the time 0 (1970-01-01). `name` is `""` until Agent Zero
 (1.1) `pinned` is Agent Zero's pin (`false` when its `_pin_to_top` is off) and `archived` A0 Pocket's
 own mark (the chat menu, below); only `chats_list` carries them, the other answers with a `Chat` do not.
 The order stays newest first; the app puts pinned chats on top and archived ones in its Archived list.
+(1.2) `project` is the chat's Agent Zero project as the web page shows it (`name`, `title`, `color`;
+`color` may be `""`), or `null` for a chat in no project. It is sent also when the project folders are
+unavailable (see Projects below). Only `chats_list` carries it.
 
 ### `POST chat_create`
 
-Keyed. In: `{}`.
+Keyed. In: `{}`, or (1.2) `{"project": "<name>"}` to start the chat in that Agent Zero project, as the
+web page's "New chat" in a project folder does. An unknown project is `404` `project_not_found` and
+makes no chat.
 
 ```json
 {"ok": true, "chat": {"id": "jxClhDed", "name": "", "created_at": "2026-12-03T14:58:02.415000+01:00",
@@ -272,7 +280,8 @@ Keyed. In: `{"context_id": "..."}`. `stopped` is false when nothing was running.
 - A built-in plugin that is turned off or missing makes its feature unavailable: `chat_info` names it
   in `unavailable` (feature -> one sentence that names the plugin), and a call that needs it is `409`
   `feature_unavailable` with that sentence and `error.feature`. The features: `rename`, `pin`,
-  `compact`, `model_preset`, `context` (the gauge).
+  `compact`, `model_preset`, `context` (the gauge), and (1.2) `folders` (the project folders, Agent
+  Zero's built-in plugin `_sidebar_folders`; see Projects below).
 - A change Agent Zero refuses is its status (400, 403, 404 or 409) with the code
   `agent_zero_refused` and Agent Zero's own sentence as the message.
 
@@ -323,6 +332,42 @@ ends) and answers `"started": true`.
 Refusals: a running chat or a chat with one message is Agent Zero's `agent_zero_refused` (409 or 400);
 under Agent Zero's minimum (1,000 tokens) is `409` `too_small` with Agent Zero's sentence; another
 `action` is `400` `bad_request`.
+
+### Projects (1.2): the rules for `projects_list` and `project_create`
+
+- The projects are Agent Zero's own: a project made on the phone shows in Agent Zero's projects list
+  and as a folder in its web page, and a project made in the web page shows on the phone. Each call runs
+  Agent Zero's own project code in the server's process.
+- The web page shows projects as folders through Agent Zero's built-in plugin `_sidebar_folders`. When
+  it is turned off or missing, the phone's folders are unavailable too: `projects_list` and
+  `project_create` answer `409` `feature_unavailable` with the sentence that names it (`error.feature`
+  is `folders`), and `chat_info` names `folders` in `unavailable`. The app then shows its plain chat
+  list and that sentence. `chats_list` still sends each chat's `project`, and `chat_create` still
+  starts a chat in a project: both are Agent Zero's core.
+- A project's `name` is its folder name on the server and never changes; `title` is what a person
+  reads. `color` is `""` or a colour `#rrggbb` (Agent Zero's own colours may also be `#rrggbbaa`).
+
+### `GET projects_list`
+
+Keyed. Every Agent Zero project, by `name`:
+
+```json
+{"ok": true, "projects": [{"name": "garden", "title": "Garden", "description": "Beds and watering",
+ "color": "#06d6a0"}]}
+```
+
+### `POST project_create`
+
+Keyed. In: `{"title": "Garden", "description": "Beds and watering", "color": "#06d6a0"}`. `title` is 1-200
+characters; `description` (at most 2,000 characters) and `color` may be left out. The `name` is made from
+the title by the web page's own rule (lower case, other signs as `_`); when a project already has it,
+`_2`, `_3`, ... is added, so an older project is never changed. A bad field is `400` `bad_request`; a
+refusal of Agent Zero's is `400` `agent_zero_refused` with its sentence.
+
+```json
+{"ok": true, "project": {"name": "garden", "title": "Garden", "description": "Beds and watering",
+ "color": "#06d6a0"}}
+```
 
 ### `POST attachment_upload`
 
@@ -502,7 +547,10 @@ A row is made when:
 - a scheduled run ends with a result (`kind: "task_result"`);
 - a scheduled run ended with no result: stopped, failed or deleted (`kind: "task_no_result"`; `preview`
   is the error text or "The run ended with no result."). It shows the next time a phone reads the list,
-  the count or the tasks.
+  the count or the tasks. A run stopped before its agent starts leaves no row: the plugin first sees a
+  scheduled run when its agent starts. In Agent Zero's own development mode (a developer's setup,
+  never a normal install) another process runs the scheduled tasks, so this check can mark a run that
+  is still going as ended with no result.
 Since plugin 0.2.0 a chat reply makes no row (`kind: "reply"` was 1.0's); the first start of 0.2.0
 removes the `reply` rows 0.1.x made. Apart from the bell's rule above, nothing is recorded while the
 plugin is turned off. A phone paired later does not get older rows. Each
@@ -569,7 +617,7 @@ Keyed. In: `{"ids": [17]}` (1-200) or `{"all": true}`. Another phone's ids delet
 
 Then, within 10 seconds:
 
-1. `hello` `{"key": "<device_id>.<key>", "contract": "1.1"}`, sent WITH an acknowledgement.
+1. `hello` `{"key": "<device_id>.<key>", "contract": "1.2"}`, sent WITH an acknowledgement.
 2. `subscribe` `{"context_id": "...", "log_guid": "...", "from_version": 31}`, with an acknowledgement.
    Without `from_version` the socket sends only what happens from now on. One subscription per
    socket; a new `subscribe` replaces it. `unsubscribe` `{}` ends it (answer `{"ok": true}`).
@@ -580,7 +628,7 @@ object; the plugin's own answer is `results[0].data`:
 ```json
 {"correlationId": "1f0c6a52-9d3e-4b71-8a2c-5e7d9b4f3a10", "results": [
  {"handlerId": "<the plugin's handler>", "ok": true, "correlationId": "1f0c6a52-9d3e-4b71-8a2c-5e7d9b4f3a10",
-  "data": {"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.1"}}]}
+  "data": {"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.2"}}]}
 ```
 
 - `results[0].ok` is Agent Zero's own flag (the handler ran). The plugin's answer is `data`, with its
@@ -596,7 +644,7 @@ object; the plugin's own answer is `results[0].data`:
 The answers, as `results[0].data`:
 
 ```json
-{"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.1"}
+{"ok": true, "device_id": "ph-947d1cb1df1e923c", "contract": "1.2"}
 ```
 
 ```json

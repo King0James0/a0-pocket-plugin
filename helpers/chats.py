@@ -68,9 +68,11 @@ def get_only(context_id, listed_only: bool = True):
     return ctx
 
 
-def create(lock, device_id: str):
+def create(lock, device_id: str, project: str | None = None):
     """A new USER chat: the steps of core api/chat_create.py without 'inherit from the current
-    chat' (a phone has no current chat) and without set_current (that is the web UI's choice)."""
+    chat' (a phone has no current chat) and without set_current (that is the web UI's choice).
+    With `project` (a name folders.check_project passed), the chat starts in it, as core's
+    explicit `project_name` does."""
     from agent import AgentContext, AgentContextType
     from helpers import projects
     from helpers.state_monitor_integration import mark_dirty_all
@@ -78,6 +80,8 @@ def create(lock, device_id: str):
 
     with lock:
         ctx = AgentContext(config=initialize_agent(), type=AgentContextType.USER)
+        if project:
+            projects.activate_project(ctx.id, project, mark_dirty=False)
         projects.reconcile_agent_profile(ctx, projects.get_context_project_name(ctx))
         ctx.set_data(DATA_KEY, {"device": device_id})
     mark_dirty_all(reason="a0_pocket.chat_create")
