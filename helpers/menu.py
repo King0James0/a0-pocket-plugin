@@ -22,7 +22,7 @@ NEEDS = {"rename": "_chat_naming", "pin": "_pin_to_top", "compact": "_chat_compa
          "model_preset": "_model_config", "context": "_model_config", "folders": "_sidebar_folders"}
 WORDS = {"rename": "renaming a chat", "pin": "pinning a chat", "compact": "compacting a chat",
          "model_preset": "choosing a model preset", "context": "the context gauge",
-         "folders": "the project folders"}
+         "folders": "the project folder view"}
 NAME_MAX = 200
 
 
